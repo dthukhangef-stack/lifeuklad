@@ -1,0 +1,600 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --brand-1: #244f45;
+  --brand-2: #8eaa94;
+  --brand-grad: linear-gradient(135deg, #244f45 0%, #527b6a 58%, #8eaa94 100%);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html { background: #f1f3ee; }
+body {
+  position: relative;
+  overflow: hidden;
+  background: #f1f3ee;
+  color: #26352f;
+}
+
+.lifeos-app-shell {
+  --app-page: #f1f3ee;
+  --app-surface: #fbfcf9;
+  --app-surface-raised: #ffffff;
+  --app-surface-soft: #e9eee8;
+  --app-surface-hover: #edf2ec;
+  --app-ink: #22332c;
+  --app-muted: #5f6c64;
+  --app-faint: #5f6c64;
+  --app-line: #dbe3dc;
+  --app-accent: #2c6b5b;
+  --app-accent-strong: #205748;
+  --app-accent-soft: #e3eee8;
+  --app-accent-ink: #1e5145;
+  --app-action-bg: #205748;
+  --app-action-fg: #ffffff;
+  --app-action-hover: #19483c;
+  --app-status-error: #a33f39;
+  --app-status-warning: #7a5600;
+  --app-status-success: #28654e;
+  --app-status-info: #315f8c;
+  --app-status-neutral: #56645c;
+  --app-warm: #f2eadb;
+  --app-warm-line: #e5d8bf;
+  --app-danger: #aa5c55;
+  --app-shadow: 0 12px 32px rgba(30, 47, 39, .055);
+  background: var(--app-page) !important;
+  color: var(--app-ink);
+  transition: background-color .2s ease, color .2s ease;
+}
+
+.lifeos-app-shell[data-lifeos-theme="evening"] {
+  --app-page: #e9e7df;
+  --app-surface: #f7f5ee;
+  --app-surface-raised: #fbfaf5;
+  --app-surface-soft: #e7e3d9;
+  --app-surface-hover: #eeece4;
+  --app-ink: #2b352f;
+  --app-muted: #5d645c;
+  --app-faint: #5d645c;
+  --app-line: #d9d7cc;
+  --app-accent: #426d5e;
+  --app-accent-strong: #345b4d;
+  --app-accent-soft: #e2e9df;
+  --app-accent-ink: #315849;
+  --app-action-bg: #345b4d;
+  --app-action-fg: #ffffff;
+  --app-action-hover: #2a4f42;
+  --app-status-error: #963f37;
+  --app-status-warning: #745300;
+  --app-status-success: #315f4d;
+  --app-status-info: #385d7e;
+  --app-status-neutral: #59645a;
+  --app-warm: #eee2ce;
+  --app-warm-line: #dfceb1;
+  --app-danger: #a45b51;
+  --app-shadow: 0 14px 34px rgba(46, 44, 33, .075);
+}
+
+.lifeos-app-shell[data-lifeos-theme="night"] {
+  color-scheme: dark;
+  --app-page: #151c19;
+  --app-surface: #1d2722;
+  --app-surface-raised: #232e28;
+  --app-surface-soft: #202b25;
+  --app-surface-hover: #29362f;
+  --app-ink: #e5ece6;
+  --app-muted: #a1aea5;
+  --app-faint: #9eaaa1;
+  --app-line: #34433a;
+  --app-accent: #8bb8a4;
+  --app-accent-strong: #a2cbb8;
+  --app-accent-soft: #263b32;
+  --app-accent-ink: #b3d9c4;
+  --app-action-bg: #a2cbb8;
+  --app-action-fg: #14271f;
+  --app-action-hover: #b1d7c4;
+  --app-status-error: #ff9186;
+  --app-status-warning: #f0c56f;
+  --app-status-success: #8dc8a3;
+  --app-status-info: #97b7e7;
+  --app-status-neutral: #a8b4ad;
+  --app-warm: #332f26;
+  --app-warm-line: #51493a;
+  --app-danger: #df9188;
+  --app-shadow: 0 14px 34px rgba(0, 0, 0, .22);
+}
+
+.lifeos-content { background: var(--app-page); color: var(--app-ink); }
+.lifeos-content > .h-screen {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  background-color: var(--app-page) !important;
+  color: var(--app-ink);
+}
+
+.lifeos-global-header {
+  position: relative;
+  z-index: 60;
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-line) !important;
+  color: var(--app-ink);
+  box-shadow: 0 1px 8px rgba(29, 48, 39, .035) !important;
+}
+.lifeos-global-header .text-slate-800 { color: var(--app-ink) !important; }
+.lifeos-global-header .text-slate-600,
+.lifeos-global-header .text-slate-500 { color: var(--app-muted) !important; }
+.lifeos-global-header .hover\:bg-slate-50:hover,
+.lifeos-global-header .hover\:bg-slate-100:hover { background: var(--app-surface-soft) !important; }
+.lifeos-global-header .bg-sky-50 { background: var(--app-accent-soft) !important; }
+.lifeos-global-header .text-sky-800 { color: var(--app-accent-ink) !important; }
+.lifeos-global-header .ring-sky-200\/80 { --tw-ring-color: var(--app-line) !important; }
+.lifeos-quick-capture,
+.lifeos-theme-action,
+.lifeos-solid-action {
+  background-color: var(--app-action-bg) !important;
+  border-color: var(--app-action-bg) !important;
+  color: var(--app-action-fg) !important;
+}
+.lifeos-quick-capture:hover,
+.lifeos-theme-action:hover,
+.lifeos-solid-action:hover {
+  background-color: var(--app-action-hover) !important;
+  border-color: var(--app-action-hover) !important;
+  color: var(--app-action-fg) !important;
+}
+.lifeos-quick-capture:disabled,
+.lifeos-theme-action:disabled,
+.lifeos-solid-action:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Calm shared surfaces used by the overview and planner. */
+.lifeos-theme-zone { background: var(--app-page); color: var(--app-ink); }
+.lifeos-theme-zone .lifeos-surface {
+  background: var(--app-surface) !important;
+  border-color: var(--app-line) !important;
+  box-shadow: var(--app-shadow);
+}
+.lifeos-theme-zone .lifeos-surface-raised { background: var(--app-surface-raised) !important; border-color: var(--app-line) !important; }
+.lifeos-theme-zone .lifeos-soft { background: var(--app-surface-soft) !important; border-color: var(--app-line) !important; }
+.lifeos-theme-zone .lifeos-accent { background: var(--app-action-bg) !important; color: var(--app-action-fg) !important; }
+.lifeos-theme-zone .lifeos-accent-solid { background: var(--app-action-bg) !important; color: var(--app-action-fg) !important; }
+.lifeos-theme-zone .lifeos-accent-text { color: var(--app-accent-ink) !important; }
+.lifeos-theme-zone .lifeos-muted { color: var(--app-muted) !important; }
+.lifeos-theme-zone .lifeos-line { border-color: var(--app-line) !important; }
+.lifeos-theme-zone .text-slate-900,
+.lifeos-theme-zone .text-slate-800,
+.lifeos-theme-zone .text-slate-700 { color: var(--app-ink) !important; }
+.lifeos-theme-zone .text-slate-600,
+.lifeos-theme-zone .text-slate-500,
+.lifeos-theme-zone .text-slate-400 { color: var(--app-muted) !important; }
+.lifeos-theme-zone .border-slate-100,
+.lifeos-theme-zone .border-slate-200,
+.lifeos-theme-zone .border-slate-300 { border-color: var(--app-line) !important; }
+.lifeos-theme-zone .bg-white { background-color: var(--app-surface-raised) !important; }
+.lifeos-theme-zone .bg-slate-50,
+.lifeos-theme-zone .bg-slate-100 { background-color: var(--app-surface-soft) !important; }
+.lifeos-theme-zone .bg-blue-50,
+.lifeos-theme-zone .bg-sky-50 { background-color: var(--app-accent-soft) !important; }
+.lifeos-theme-zone .bg-blue-600,
+.lifeos-theme-zone .bg-sky-700 { background-color: var(--app-accent) !important; }
+.lifeos-theme-zone .hover\:bg-blue-700:hover,
+.lifeos-theme-zone .hover\:bg-sky-800:hover { background-color: var(--app-accent-strong) !important; }
+.lifeos-theme-zone .text-blue-700,
+.lifeos-theme-zone .text-blue-800,
+.lifeos-theme-zone .text-sky-700,
+.lifeos-theme-zone .text-sky-800 { color: var(--app-accent-ink) !important; }
+.lifeos-theme-zone .border-blue-100,
+.lifeos-theme-zone .border-blue-200,
+.lifeos-theme-zone .border-sky-100 { border-color: var(--app-line) !important; }
+.lifeos-theme-zone .bg-emerald-50,
+.lifeos-theme-zone .bg-violet-50,
+.lifeos-theme-zone .bg-amber-50,
+.lifeos-theme-zone .bg-orange-50 { background-color: var(--app-surface-soft) !important; }
+.lifeos-theme-zone .text-violet-900,
+.lifeos-theme-zone .text-amber-800,
+.lifeos-theme-zone .text-emerald-700 { color: var(--app-accent-ink) !important; }
+.lifeos-theme-zone .bg-gradient-to-br,
+.lifeos-theme-zone .bg-gradient-to-r { background-image: none !important; background-color: var(--app-surface) !important; }
+
+/* Compatibility skin for the legacy section views; palette changes are presentation-only. */
+.legacy-light-skin,
+.legacy-light-skin > .h-screen {
+  background: var(--app-page) !important;
+  color: var(--app-ink) !important;
+}
+.legacy-light-skin :is(
+  [class~="bg-[#0b0a10]"], [class~="bg-[#0b0d12]"], [class~="bg-[#090b0f]"],
+  [class~="bg-[#07080b]"], [class~="bg-[#0d1016]"], [class~="bg-[#0e1116]"],
+  [class~="bg-[#0f0f17]"], [class~="bg-[#101019]"], [class~="bg-[#101318]"],
+  [class~="bg-[#10131a]"], [class~="bg-[#101319]"], [class~="bg-[#11141a]"],
+  [class~="bg-[#11141b]"], [class~="bg-[#11151d]"], [class~="bg-[#12151b]"],
+  [class~="bg-[#12151c]"], [class~="bg-[#12161d]"], [class~="bg-[#12161e]"],
+  [class~="bg-[#13161d]"], [class~="bg-[#13171e]"], [class~="bg-[#13171f]"],
+  [class~="bg-[#131720]"], [class~="bg-[#141420]"], [class~="bg-[#141820]"],
+  [class~="bg-[#151921]"], [class~="bg-[#151923]"], [class~="bg-[#161a22]"],
+  [class~="bg-[#171723]"], [class~="bg-[#171b22]"], [class~="bg-[#171b23]"],
+  [class~="bg-[#171c24]"], [class~="bg-[#171c26]"], [class~="bg-[#181c24]"],
+  [class~="bg-[#191e27]"], [class~="bg-[#191f2b]"], [class~="bg-[#1a1a28]"],
+  [class~="bg-[#1a1f29]"], [class~="bg-[#1a202b]"], [class~="bg-[#1a202c]"],
+  [class~="bg-[#1b202b]"], [class~="bg-[#1b2230]"], [class~="bg-[#1c212b]"],
+  [class~="bg-[#1c212c]"], [class~="bg-[#1c222d]"], [class~="bg-[#1d222c]"],
+  [class~="bg-[#1d232f]"], [class~="bg-[#1d2534]"], [class~="bg-[#1e232e]"],
+  [class~="bg-[#1e242d]"], [class~="bg-[#1f2530]"], [class~="bg-[#202632]"],
+  [class~="bg-[#202733]"], [class~="bg-[#21213291]"], [class~="bg-[#222834]"],
+  [class~="bg-[#222936]"], [class~="bg-[#222a38]"], [class~="bg-[#232b3a]"],
+  [class~="bg-[#232c3d]"], [class~="bg-[#252c39]"], [class~="bg-[#252d3b]"],
+  [class~="bg-[#252d3c]"], [class~="bg-[#262e3d]"], [class~="bg-[#262f3f]"],
+  [class~="bg-[#273145]"], [class~="bg-[#313b4e]"], [class~="bg-[#1f2633]"],
+  [class~="bg-black"]
+) {
+  background-color: var(--app-surface) !important;
+  background-image: none !important;
+}
+.legacy-light-skin [class*="bg-gradient-to-"][class*="from-[#"] {
+  background-color: var(--app-surface) !important;
+  background-image: none !important;
+}
+.legacy-light-skin :is(
+  [class~="bg-white/[0.03]"], [class~="bg-white/[0.04]"], [class~="bg-white/[0.05]"],
+  [class~="bg-white/[0.06]"], [class~="bg-white/[0.08]"], [class~="bg-white/[0.1]"],
+  [class~="bg-white/[0.12]"], [class~="bg-white/5"], [class~="bg-white/10"],
+  [class~="bg-white/15"], [class~="bg-white"]
+) { background-color: var(--app-surface-soft) !important; }
+.legacy-light-skin :is(
+  [class~="hover:bg-white/[0.03]"], [class~="hover:bg-white/[0.04]"],
+  [class~="hover:bg-white/[0.05]"], [class~="hover:bg-white/[0.06]"],
+  [class~="hover:bg-white/[0.08]"], [class~="hover:bg-white/[0.1]"],
+  [class~="hover:bg-white/[0.12]"], [class~="hover:bg-white/5"],
+  [class~="hover:bg-white/10"], [class~="hover:bg-white/15"]
+):hover { background-color: var(--app-surface-hover) !important; }
+.legacy-light-skin :is(
+  [class~="text-white"], [class~="text-[#e6e9ef]"], [class~="text-[#cfd6e2]"],
+  [class~="text-[#c3cad8]"], [class~="text-[#dbe2ee]"], [class~="text-[#dfe4ee]"],
+  [class~="text-[#dfe5f0]"], [class~="text-[#eef1f6]"], [class~="text-[#b8c1d1]"],
+  [class~="text-[#b5becd]"], [class~="text-[#aeb7c6]"], [class~="text-[#eaedf2]"],
+  [class~="text-[#e3e8f2]"], [class~="text-[#f1f3f7]"], [class~="text-[#c7cedb]"]
+) { color: var(--app-ink) !important; }
+.legacy-light-skin :is(
+  [class~="text-[#9aa3b2]"], [class~="text-[#8a93a2]"], [class~="text-[#6b7383]"],
+  [class~="text-[#767f91]"], [class~="text-[#6c7687]"], [class~="text-[#8891a3]"],
+  [class~="text-[#7e8796]"], [class~="text-[#6d7685]"], [class~="text-[#5a6273]"],
+  [class~="text-[#828c9c]"], [class~="text-[#5f6779]"], [class~="text-[#5e6678]"],
+  [class~="text-[#7a8294]"], [class~="text-[#747d8f]"], [class~="text-[#8d97a8]"],
+  [class~="text-[#7c8594]"], [class~="text-[#5b6473]"], [class~="text-[#677080]"],
+  [class~="text-[#737d8f]"], [class~="text-[#5b656f]"], [class~="text-[#5b656e]"],
+  [class~="text-[#5c6472]"], [class~="text-[#5a646e]"], [class~="text-[#444b57]"],
+  [class~="text-[#434b59]"], [class~="text-[#859099]"], [class~="text-[#57524a]"]
+) { color: var(--app-muted) !important; }
+.legacy-light-skin :is(
+  [class~="text-[#9ad1c9]"], [class~="text-[#c0e8e0]"], [class~="text-[#9ec0db]"],
+  [class~="text-[#7691c9]"], [class~="text-[#9ab4e6]"], [class~="text-[#6fae8f]"],
+  [class~="text-[#7ec99a]"], [class~="text-[#a6e6bd]"], [class~="text-[#b58cda]"],
+  [class~="text-[#d2b8ec]"]
+) { color: var(--app-accent-ink) !important; }
+.legacy-light-skin :is(
+  [class*="border-white/"], [class*="divide-white/"]
+) { border-color: var(--app-line) !important; }
+.legacy-light-skin :is(
+  [class~="placeholder-[#5a6273]"], [class~="placeholder-[#6d7685]"],
+  [class~="placeholder-[#6b7383]"], [class~="placeholder-[#636c7a]"],
+  [class~="placeholder-[#687282]"]
+)::placeholder { color: var(--app-faint) !important; opacity: 1; }
+
+.legacy-light-skin .lifeos-learning-stat-value { color: var(--app-ink) !important; }
+.legacy-light-skin .lifeos-learning-stat-value[data-warning="true"] { color: var(--app-status-warning) !important; }
+
+/* Reading canvas can follow the app palette or use an independent paper/ink treatment. */
+.reader-canvas { transition: background-color .18s ease, color .18s ease; }
+.reader-canvas--global { background: var(--app-page) !important; color: var(--app-ink) !important; }
+.reader-canvas--sepia { background: #f2ead9 !important; color: #3e3325 !important; }
+.reader-canvas--graphite { background: #202722 !important; color: #e2e8e2 !important; }
+.reader-canvas--oled { background: #080b09 !important; color: #e0e8e1 !important; }
+.reader-mark { border-radius: .22em; cursor: pointer; }
+.reader-mark-yellow { background: rgba(230, 198, 105, .48); }
+.reader-mark-green { background: rgba(115, 170, 128, .36); }
+.reader-mark-blue { background: rgba(107, 160, 181, .34); }
+.reader-mark-pink { background: rgba(191, 126, 138, .34); }
+.reader-mark-orange { background: rgba(225, 132, 70, .34); }
+.reader-mark-violet { background: rgba(156, 126, 210, .38); }
+.reader-mark-teal { background: rgba(68, 160, 152, .36); }
+.reader-canvas--graphite .reader-mark,
+.reader-canvas--oled .reader-mark { color: #f2f5f1; }
+.reader-tts-word { background: #397865; color: #fff !important; border-radius: 4px; box-shadow: 0 0 0 2px rgba(57,120,101,.22); }
+.reader-search-hit { background: rgba(221, 171, 62, .42); border-radius: 3px; }
+.reader-search-hit--current { background: #e8c76a; color: #322a19; font-weight: 700; border-radius: 3px; }
+.reader-jiffy-prefix { font-weight: 750; }
+
+.lifeos-home-shell,
+.lifeos-planner-shell { background: var(--app-page) !important; color: var(--app-ink) !important; }
+.lifeos-home-bg { background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--app-accent) 11%, transparent), transparent 62%); }
+.lifeos-home-card { background: var(--app-surface) !important; border-color: var(--app-line) !important; box-shadow: var(--app-shadow); }
+.lifeos-home-card:hover { border-color: color-mix(in srgb, var(--app-accent) 40%, var(--app-line)) !important; box-shadow: 0 16px 36px rgba(34, 58, 47, .09); }
+.lifeos-home-card-icon { background: var(--app-accent-soft) !important; border-color: var(--app-line) !important; color: var(--app-accent-ink) !important; }
+.lifeos-home-title { color: var(--app-ink); font-family: ui-serif, Georgia, "Times New Roman", serif; }
+.lifeos-home-lede { color: var(--app-muted); }
+.lifeos-chip { background: var(--app-surface-soft); border: 1px solid var(--app-line); color: var(--app-muted); }
+.lifeos-planner-shell .bg-white { background-color: var(--app-surface) !important; }
+.lifeos-planner-shell .bg-slate-50,
+.lifeos-planner-shell .bg-slate-100 { background-color: var(--app-surface-soft) !important; }
+.lifeos-planner-shell .bg-blue-50,
+.lifeos-planner-shell .bg-sky-50 { background-color: var(--app-accent-soft) !important; }
+.lifeos-planner-shell .text-slate-900,
+.lifeos-planner-shell .text-slate-800,
+.lifeos-planner-shell .text-slate-700 { color: var(--app-ink) !important; }
+.lifeos-planner-shell .text-slate-600,
+.lifeos-planner-shell .text-slate-500,
+.lifeos-planner-shell .text-slate-400 { color: var(--app-muted) !important; }
+.lifeos-planner-shell .border-slate-100,
+.lifeos-planner-shell .border-slate-200,
+.lifeos-planner-shell .border-slate-300,
+.lifeos-planner-shell .border-blue-100,
+.lifeos-planner-shell .border-blue-200 { border-color: var(--app-line) !important; }
+.lifeos-planner-shell .bg-blue-600 { background-color: var(--app-action-bg) !important; color: var(--app-action-fg) !important; }
+.lifeos-planner-shell .hover\:bg-blue-700:hover { background-color: var(--app-action-hover) !important; }
+.lifeos-planner-shell .bg-emerald-50,
+.lifeos-planner-shell .bg-violet-50,
+.lifeos-planner-shell .bg-amber-50,
+.lifeos-planner-shell .bg-orange-50,
+.lifeos-planner-shell .bg-gradient-to-br,
+.lifeos-planner-shell .bg-gradient-to-r { background-color: var(--app-surface) !important; background-image: none !important; }
+.lifeos-planner-shell .lifeos-accent-text { color: var(--app-accent-ink) !important; }
+
+.lifeos-entry-detail {
+  background: var(--app-surface-raised) !important;
+  color: var(--app-ink);
+  border-color: var(--app-line) !important;
+}
+.lifeos-entry-detail .lifeos-detail-muted { color: var(--app-muted) !important; }
+.lifeos-entry-detail .lifeos-entry-detail-content { color: var(--app-ink) !important; }
+.lifeos-entry-detail .lifeos-accent-action {
+  background: var(--app-accent-soft);
+  color: var(--app-accent-ink);
+  border: 1px solid var(--app-line);
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.lifeos-entry-detail .lifeos-accent-action:hover { background: var(--app-accent) !important; border-color: var(--app-accent) !important; }
+.lifeos-entry-detail .text-slate-700 { color: var(--app-ink) !important; }
+.lifeos-entry-detail .bg-white { background-color: var(--app-surface) !important; }
+.lifeos-entry-detail .border-slate-200 { border-color: var(--app-line) !important; }
+
+.brand-gradient-text { background: var(--brand-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand-mark { background: var(--brand-grad); border-radius: 10px; box-shadow: 0 4px 16px -5px rgba(39, 84, 68, .28); }
+.brand-accent-bar { background: var(--brand-grad); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--app-muted, #88938d) 36%, transparent); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--app-muted, #88938d); }
+button, input, textarea, select { font: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent, #2c6b5b) 24%, transparent);
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.22); }
+  50% { box-shadow: 0 0 0 6px rgba(59, 130, 246, 0); }
+}
+.para-flash { animation: pulseGlow 1.3s ease-out 2; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+.learning-rich-editor:empty::before { content: attr(data-placeholder); color: var(--app-faint, #87938c); pointer-events: none; }
+.learning-rich-editor p, .learning-rich-content p { margin: .55em 0; }
+.learning-rich-editor h2, .learning-rich-content h2 { margin: 1em 0 .45em; font-size: 1.3em; font-weight: 750; }
+.learning-rich-editor h3, .learning-rich-content h3 { margin: .9em 0 .4em; font-size: 1.12em; font-weight: 700; }
+.learning-rich-editor blockquote, .learning-rich-content blockquote { margin: .8em 0; padding: .45em .85em; border-left: 3px solid #6fae8f; background: rgba(111,174,143,.1); border-radius: .35em; }
+.learning-rich-editor ul, .learning-rich-editor ol, .learning-rich-content ul, .learning-rich-content ol { margin: .6em 0; padding-left: 1.5em; }
+.learning-rich-editor ul, .learning-rich-content ul { list-style: disc; }
+.learning-rich-editor ol, .learning-rich-content ol { list-style: decimal; }
+.learning-rich-editor li, .learning-rich-content li { margin: .25em 0; }
+.learning-rich-editor table, .learning-rich-content table { width: 100%; border-collapse: collapse; margin: .8em 0; overflow: hidden; border-radius: .6em; }
+.learning-rich-editor th, .learning-rich-editor td, .learning-rich-content th, .learning-rich-content td { border: 1px solid color-mix(in srgb, var(--app-line, #34433a) 80%, transparent); padding: .55em .7em; text-align: left; vertical-align: top; }
+.learning-rich-editor th, .learning-rich-content th { background: color-mix(in srgb, var(--app-accent-soft, #263b32) 70%, transparent); font-weight: 700; }
+.learning-rich-editor img, .learning-rich-content img { display: block; max-width: 100%; height: auto; max-height: 460px; margin: .8em auto; border-radius: .75em; object-fit: contain; }
+.learning-rich-editor figure, .learning-rich-content figure { margin: .8em 0; }
+.learning-rich-editor figcaption, .learning-rich-content figcaption { margin-top: .4em; text-align: center; font-size: .78em; color: var(--app-muted, #a1aea5); }
+.learning-rich-editor .learning-chart-svg, .learning-rich-content .learning-chart-svg { display: block; max-width: 100%; height: auto; border: 1px solid color-mix(in srgb, var(--app-line, #34433a) 72%, transparent); border-radius: .8em; background: color-mix(in srgb, var(--app-surface, #1d2722) 90%, transparent); }
+.legacy-light-skin .learning-rich-editor { background: var(--app-surface-raised) !important; color: var(--app-ink) !important; border-color: var(--app-line) !important; }
+.legacy-light-skin .learning-rich-content { color: var(--app-ink) !important; }
+
+/* Contrast normalization for legacy screens across Day, Evening and Night themes. */
+.legacy-light-skin :is(
+  [class~="bg-[#10141b]"], [class~="bg-[#eef2ef]"], [class~="bg-[#eef2f6]"],
+  [class~="bg-[#f4efe6]"], [class~="bg-[#f8faf9]"], [class~="bg-[#e5e9f0]"]
+) { background-color: var(--app-surface-raised) !important; background-image: none !important; }
+.legacy-light-skin :is([class~="bg-black/20"], [class~="bg-black/35"]) { background-color: var(--app-surface-soft) !important; }
+.legacy-light-skin :is([class~="hover:bg-black/20"], [class~="hover:bg-black/35"]):hover { background-color: var(--app-surface-hover) !important; }
+
+.legacy-light-skin :is(
+  [class~="text-slate-900"], [class~="text-slate-800"], [class~="text-slate-700"],
+  [class~="text-slate-50"], [class~="text-white"], [class~="text-black"],
+  [class~="text-[#06110c]"], [class~="text-[#07080b]"], [class~="text-[#0d1015]"],
+  [class~="text-[#0e131a]"], [class~="text-[#0f141c]"], [class~="text-[#101318]"],
+  [class~="text-[#11141a]"], [class~="text-[#11151b]"], [class~="text-[#12161b]"],
+  [class~="text-[#12161d]"], [class~="text-[#140c1d]"], [class~="text-[#14181e]"],
+  [class~="text-[#171b20]"], [class~="text-[#181c22]"], [class~="text-[#1a1815]"],
+  [class~="text-[#1b1917]"], [class~="text-[#1d1b18]"], [class~="text-[#1d1c1a]"]
+) { color: var(--app-ink) !important; }
+.legacy-light-skin :is(
+  [class~="text-slate-600"], [class~="text-slate-500"], [class~="text-slate-400"],
+  [class~="text-[#434b59]"], [class~="text-[#444b57]"], [class~="text-[#57524a]"],
+  [class~="text-[#5a6273]"], [class~="text-[#5a646e]"], [class~="text-[#5b6473]"],
+  [class~="text-[#5b656e]"], [class~="text-[#5b656f]"], [class~="text-[#5c6472]"],
+  [class~="text-[#5e6678]"], [class~="text-[#5f6779]"], [class~="text-[#677080]"],
+  [class~="text-[#6b7383]"], [class~="text-[#6c7687]"], [class~="text-[#6d7685]"],
+  [class~="text-[#737d8f]"], [class~="text-[#747d8f]"], [class~="text-[#767f91]"],
+  [class~="text-[#768091]"], [class~="text-[#7a8294]"], [class~="text-[#7c8594]"],
+  [class~="text-[#7e8796]"], [class~="text-[#828c9c]"], [class~="text-[#859099]"],
+  [class~="text-[#8891a3]"], [class~="text-[#8a93a2]"], [class~="text-[#8d97a8]"],
+  [class~="text-[#9aa3ac]"], [class~="text-[#9aa3b2]"]
+) { color: var(--app-muted) !important; }
+.legacy-light-skin :is(
+  [class~="text-emerald-300"], [class~="text-emerald-700"], [class~="text-emerald-800"],
+  [class~="text-emerald-900"], [class~="text-teal-700"], [class~="text-blue-700"],
+  [class~="text-sky-700"], [class~="text-sky-800"], [class~="text-violet-300"],
+  [class~="text-violet-700"], [class~="text-violet-800"], [class~="text-[#2b4c6f]"], [class~="text-[#6fae8f]"],
+  [class~="text-[#9ad1c9]"], [class~="text-[#9ec0db]"], [class~="text-[#b58cda]"],
+  [class~="text-[var(--brand-2)]"]
+) { color: var(--app-accent-ink) !important; }
+.legacy-light-skin :is(
+  [class~="text-amber-200"], [class~="text-amber-200/80"], [class~="text-amber-300"],
+  [class~="text-amber-300/90"], [class~="text-amber-700"], [class~="text-amber-800"],
+  [class~="text-[#e0b65c]"], [class~="text-[#e0c067]"], [class~="text-[#f4dfa8]"]
+) { color: var(--app-status-warning) !important; }
+.legacy-light-skin :is(
+  [class~="text-red-300"], [class~="text-red-400"], [class~="text-rose-300"],
+  [class~="text-rose-400"], [class~="text-rose-700"], [class~="text-[#d8706a]"],
+  [class~="text-[#c99a9a]"]
+) { color: var(--app-status-error) !important; }
+
+/* Keep legacy primary actions readable even when their old accent backgrounds are themed. */
+.legacy-light-skin :is(button, a)[class~="bg-[#6fae8f]"],
+.legacy-light-skin :is(button, a)[class~="bg-[#9ad1c9]"],
+.legacy-light-skin :is(button, a)[class~="bg-[#9ec0db]"],
+.legacy-light-skin :is(button, a)[class~="bg-[#b58cda]"] {
+  background-color: var(--app-action-bg) !important;
+  border-color: var(--app-action-bg) !important;
+  color: var(--app-action-fg) !important;
+}
+.legacy-light-skin .lifeos-quick-capture,
+.legacy-light-skin .lifeos-theme-action,
+.legacy-light-skin .lifeos-solid-action {
+  background-color: var(--app-action-bg) !important;
+  border-color: var(--app-action-bg) !important;
+  color: var(--app-action-fg) !important;
+}
+.legacy-light-skin .lifeos-quick-capture:hover,
+.legacy-light-skin .lifeos-theme-action:hover,
+.legacy-light-skin .lifeos-solid-action:hover {
+  background-color: var(--app-action-hover) !important;
+  border-color: var(--app-action-hover) !important;
+  color: var(--app-action-fg) !important;
+}
+.legacy-light-skin :is(button, a):disabled { opacity: .55; }
+
+.lifeos-home-shell :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--app-ink) !important; }
+.lifeos-home-shell :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--app-muted) !important; }
+.lifeos-home-shell :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--app-accent-ink) !important; }
+.lifeos-planner-shell :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: var(--app-accent-ink) !important; }
+.lifeos-planner-shell .lifeos-accent-solid { background-color: var(--app-action-bg) !important; color: var(--app-action-fg) !important; }
+.lifeos-planner-shell .lifeos-accent-solid:hover { background-color: var(--app-action-hover) !important; }
+.lifeos-planner-shell :is(.bg-emerald-900, .bg-emerald-800, .bg-emerald-700) {
+  background-color: var(--app-action-bg) !important;
+  color: var(--app-action-fg) !important;
+}
+.lifeos-planner-shell :is([class~="hover:bg-emerald-950"], [class~="hover:bg-emerald-900"], [class~="hover:bg-emerald-800"]):hover { background-color: var(--app-action-hover) !important; }
+.lifeos-planner-shell .bg-emerald-700.border-emerald-700 { border-color: var(--app-action-bg) !important; }
+
+.lifeos-gemini-help { background: var(--app-surface-soft) !important; border-color: var(--app-line) !important; }
+.lifeos-gemini-title { color: var(--app-ink) !important; }
+.lifeos-gemini-copy { color: var(--app-muted) !important; }
+.lifeos-gemini-code { background: var(--app-surface-raised) !important; border-color: var(--app-line) !important; color: var(--app-ink) !important; }
+.lifeos-gemini-preset { background: var(--app-accent-soft) !important; border-color: var(--app-line) !important; color: var(--app-accent-ink) !important; }
+.lifeos-gemini-preset:hover { background: var(--app-surface-hover) !important; }
+.lifeos-gemini-link { color: var(--app-accent-ink) !important; }
+
+.lifeos-household {
+  background: var(--app-page) !important;
+  color: var(--app-ink) !important;
+}
+.lifeos-household-card {
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-line) !important;
+  color: var(--app-ink) !important;
+  box-shadow: var(--app-shadow);
+}
+.lifeos-household-card:hover { background: var(--app-surface-hover) !important; }
+.lifeos-household-done {
+  background: var(--app-action-bg) !important;
+  border-color: var(--app-action-bg) !important;
+  color: var(--app-action-fg) !important;
+}
+.lifeos-household-done:hover { background: var(--app-action-hover) !important; border-color: var(--app-action-hover) !important; }
+.lifeos-household-secondary {
+  background: var(--app-surface-soft) !important;
+  border-color: var(--app-line) !important;
+  color: var(--app-ink) !important;
+}
+.lifeos-household-secondary:hover { background: var(--app-surface-hover) !important; }
+.lifeos-household-dialog {
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-line) !important;
+  color: var(--app-ink) !important;
+}
+.lifeos-household [data-household-due="overdue"],
+.lifeos-household [data-household-status="failed"] {
+  color: var(--app-status-error) !important;
+  border-color: color-mix(in srgb, var(--app-status-error) 42%, var(--app-line)) !important;
+  background-color: color-mix(in srgb, var(--app-status-error) 9%, var(--app-surface-raised)) !important;
+}
+.lifeos-household [data-household-due="today"],
+.lifeos-household [data-household-status="idea"],
+.lifeos-household [data-household-status="in_progress"] {
+  color: var(--app-status-warning) !important;
+  border-color: color-mix(in srgb, var(--app-status-warning) 42%, var(--app-line)) !important;
+  background-color: color-mix(in srgb, var(--app-status-warning) 9%, var(--app-surface-raised)) !important;
+}
+.lifeos-household [data-household-due="upcoming"] {
+  color: var(--app-status-neutral) !important;
+  border-color: color-mix(in srgb, var(--app-status-neutral) 38%, var(--app-line)) !important;
+  background-color: color-mix(in srgb, var(--app-status-neutral) 8%, var(--app-surface-raised)) !important;
+}
+.lifeos-household [data-household-status="planned"] {
+  color: var(--app-status-info) !important;
+  border-color: color-mix(in srgb, var(--app-status-info) 38%, var(--app-line)) !important;
+  background-color: color-mix(in srgb, var(--app-status-info) 8%, var(--app-surface-raised)) !important;
+}
+.lifeos-household [data-household-status="done"],
+.lifeos-household [data-household-status="worked"] {
+  color: var(--app-status-success) !important;
+  border-color: color-mix(in srgb, var(--app-status-success) 42%, var(--app-line)) !important;
+  background-color: color-mix(in srgb, var(--app-status-success) 9%, var(--app-surface-raised)) !important;
+}
+
+.lifeos-reader-note-panel {
+  background: var(--app-surface) !important;
+  border-color: var(--app-line) !important;
+  color: var(--app-ink) !important;
+}
+.lifeos-reader-note-label { color: var(--app-accent-ink) !important; }
+.lifeos-reader-note-title { color: var(--app-ink) !important; }
+.lifeos-reader-note-status {
+  color: var(--app-muted) !important;
+  background: var(--app-surface-soft) !important;
+  border-color: var(--app-line) !important;
+}
+.lifeos-reader-note-input {
+  background: var(--app-page) !important;
+  color: var(--app-ink) !important;
+  border-color: var(--app-line) !important;
+}
+.lifeos-reader-note-input::placeholder { color: var(--app-muted) !important; opacity: 1; }
+.lifeos-reader-note-input:focus { border-color: var(--app-accent) !important; }
+.lifeos-reader-note-caption,
+.lifeos-reader-note-clear { color: var(--app-muted) !important; }
+.lifeos-reader-note-save {
+  background: var(--app-action-bg) !important;
+  border-color: var(--app-action-bg) !important;
+  color: var(--app-action-fg) !important;
+}
+.lifeos-reader-note-save:hover:not(:disabled) { background: var(--app-action-hover) !important; border-color: var(--app-action-hover) !important; }
+.lifeos-reader-note-save:disabled {
+  background: var(--app-surface-soft) !important;
+  border-color: var(--app-line) !important;
+  color: var(--app-muted) !important;
+  opacity: 1 !important;
+}
