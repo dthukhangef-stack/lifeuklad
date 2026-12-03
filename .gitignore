@@ -1,0 +1,18 @@
+# Frontend build dependencies and caches
+frontend/node_modules/
+frontend/.vite/
+frontend/public/lifeuklad-redesign.zip
+/lifeuklad-redesign.zip
+
+# Python virtual environments and bytecode
+.venv/
+__pycache__/
+*.py[cod]
+
+# Downloadable bundles generated for the user
+/artifacts/
+
+# Local secrets
+.env
+.env.*
+!.env.example

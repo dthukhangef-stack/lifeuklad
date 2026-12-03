@@ -12,6 +12,7 @@ export interface ReflectionEntryLocation { entryId: string }
 export interface HouseholdNoteLocation { noteId: string }
 export interface HouseholdChoreLocation { choreId: string }
 export interface LearningEntryLocation { topicId: string; entryId: string }
+export interface WorkActionLocation { actionId: string }
 
 export function makeReaderRef(bookId: string, paraIndex: number, highlightId?: string | number): string {
   const base = `lifeos://reader/${encodeURIComponent(bookId)}/${Math.max(0, paraIndex)}`;
@@ -80,4 +81,15 @@ export function parseLearningEntryRef(value?: string | null): LearningEntryLocat
   const match = value.match(/^lifeos:\/\/learning\/([^/]+)\/entry\/([^/?#]+)(?:[/?#].*)?$/i);
   if (!match) return null;
   try { return { topicId: decodeURIComponent(match[1]), entryId: decodeURIComponent(match[2]) }; } catch { return null; }
+}
+
+export function makeWorkActionRef(actionId: string): string {
+  return `lifeos://work/action/${encodeURIComponent(actionId)}`;
+}
+
+export function parseWorkActionRef(value?: string | null): WorkActionLocation | null {
+  if (!value) return null;
+  const match = value.match(/^lifeos:\/\/work\/action\/([^/?#]+)(?:[/?#].*)?$/i);
+  if (!match) return null;
+  try { return { actionId: decodeURIComponent(match[1]) }; } catch { return null; }
 }

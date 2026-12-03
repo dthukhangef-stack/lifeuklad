@@ -14,6 +14,7 @@ import { ReflectionApp } from './components/reflection/ReflectionApp';
 import { LearningApp } from './components/learning/LearningApp';
 import { HouseholdApp } from './components/household/HouseholdApp';
 import { FinanceApp } from './components/finance/FinanceApp';
+import { WorkApp } from './components/WorkApp';
 import { LifeOsTheme, readLifeOsTheme, saveLifeOsTheme } from './theme';
 
 function formatReadingMinutes(seconds: number): string {
@@ -40,6 +41,8 @@ export const App: React.FC = () => {
   const [householdNoteJump, setHouseholdNoteJump] = useState<{ noteId: string; seq: number } | null>(null);
   const [householdChoreJump, setHouseholdChoreJump] = useState<{ choreId: string; seq: number } | null>(null);
   const [learningEntryJump, setLearningEntryJump] = useState<{ topicId: string; entryId: string; seq: number } | null>(null);
+  const [workActionJump, setWorkActionJump] = useState<{ actionId: string; seq: number } | null>(null);
+  const [workProjectJump, setWorkProjectJump] = useState<{ projectId: string; seq: number } | null>(null);
 
   // Shared toast used by all Life OS sections
   const [toast, setToast] = useState<string | null>(null);
@@ -84,16 +87,25 @@ export const App: React.FC = () => {
     setActiveApp('learning');
   }, []);
 
-  const isLegacySection = !['hub', 'planner'].includes(activeApp);
+  const openWorkAction = useCallback((actionId: string) => {
+    setWorkActionJump({ actionId, seq: Date.now() });
+    setActiveApp('work');
+  }, []);
+
+  const openWorkProject = useCallback((projectId: string) => {
+    setWorkProjectJump({ projectId, seq: Date.now() });
+    setActiveApp('work');
+  }, []);
+
+  const isLegacySection = !['hub', 'planner', 'work'].includes(activeApp);
 
   return (
     <div className="lifeos-app-shell h-screen w-screen flex flex-col overflow-hidden bg-white text-slate-900" data-lifeos-theme={theme}>
       <GlobalNav active={activeApp} theme={theme} onThemeChange={setTheme} onNavigate={navigate} onQuickCapture={() => setShowQuickCapture(true)} />
       <main className={`lifeos-content flex-1 min-h-0 w-full overflow-hidden ${isLegacySection ? 'legacy-light-skin' : ''}`}>
-        {activeApp === 'hub' && (
-          <HubView onOpenApp={navigate} onOpenBook={openReader} />
-        )}
-        {activeApp === 'planner' && <PlannerApp notify={notify} onOpenReader={openReader} onOpenBioEntry={openBioEntry} onOpenReflectionEntry={openReflectionEntry} onOpenHouseholdNote={openHouseholdNote} onOpenHouseholdChore={openHouseholdChore} onOpenLearningEntry={openLearningEntry} />}
+        {activeApp === 'hub' && <HubView onOpenApp={navigate} onOpenBook={openReader} onOpenProject={openWorkProject} />}
+        {activeApp === 'work' && <WorkApp notify={notify} onOpenPlanner={() => navigate('planner')} requestedAction={workActionJump} onRequestConsumed={() => setWorkActionJump(null)} requestedProject={workProjectJump} onProjectRequestConsumed={() => setWorkProjectJump(null)} />}
+        {activeApp === 'planner' && <PlannerApp notify={notify} onOpenReader={openReader} onOpenBioEntry={openBioEntry} onOpenReflectionEntry={openReflectionEntry} onOpenHouseholdNote={openHouseholdNote} onOpenHouseholdChore={openHouseholdChore} onOpenLearningEntry={openLearningEntry} onOpenWorkAction={openWorkAction} />}
         {activeApp === 'chitalka' && (
           <ChitalkaApp
             onExit={() => navigate('hub')}
