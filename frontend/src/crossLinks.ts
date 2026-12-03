@@ -93,3 +93,8 @@ export function parseWorkActionRef(value?: string | null): WorkActionLocation | 
   if (!match) return null;
   try { return { actionId: decodeURIComponent(match[1]) }; } catch { return null; }
 }
+
+export function getLinkedWorkActionId(value?: { workActionId?: string; sourceRef?: string } | null): string | null {
+  if (!value) return null;
+  return value.workActionId || parseWorkActionRef(value.sourceRef)?.actionId || null;
+}

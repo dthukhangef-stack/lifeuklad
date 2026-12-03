@@ -16,7 +16,6 @@ from pydantic import BaseModel
 
 from .auth import auth_middleware
 from .auth import router as auth_router
-from .assistant import router as assistant_router
 from .bio_vault_sync import sync_bio_vault
 from .biohacking import router as biohacking_router
 from .finance import router as finance_router
@@ -76,8 +75,6 @@ app.include_router(reflection_router)
 app.include_router(household_router)
 app.include_router(finance_router)
 
-# «Атлас» — общий ИИ-агент, видит сводку по всем разделам или по одному разделу
-app.include_router(assistant_router)
 
 
 # ---------- Pydantic Schemas ----------

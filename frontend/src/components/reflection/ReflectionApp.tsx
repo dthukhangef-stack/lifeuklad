@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bot, CalendarPlus, House, Mic, Pin, Plus, Search, Trash2, Pencil, X, BookOpenText } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, House, Mic, Pin, Plus, Search, Trash2, Pencil, X, BookOpenText } from 'lucide-react';
 import { bioApi } from '../../bioApi';
 import { BioEntity } from '../../bioTypes';
 import { reflectionApi } from '../../reflectionApi';
@@ -13,7 +13,6 @@ import {
 import { EntityBadge, fmtDateTime, timeAgo } from '../biohacking/shared';
 import { ReflEntryModal } from './ReflEntryModal';
 import { VoiceCaptureModal } from './VoiceCaptureModal';
-import { AssistantDrawer } from '../AssistantDrawer';
 
 const DEFAULT_META: ReflMeta = {
   categories: REFL_CATEGORIES_FALLBACK,
@@ -46,7 +45,6 @@ export function ReflectionApp({ onExit, notify, requestedEntry, onEntryRequestCo
   const [loading, setLoading] = useState(true);
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [showVoiceModal, setShowVoiceModal] = useState(false);
-  const [showAssistant, setShowAssistant] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ReflEntry | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<ReflEntry | null>(null);
 
@@ -212,14 +210,6 @@ export function ReflectionApp({ onExit, notify, requestedEntry, onEntryRequestCo
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={() => setShowAssistant(true)}
-            title="Атлас — ИИ-агент раздела"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#07080b] hover:brightness-110 transition"
-            style={{ background: 'var(--brand-grad)' }}
-          >
-            <Bot className="w-3.5 h-3.5" /> Атлас
-          </button>
           <button
             onClick={() => setShowVoiceModal(true)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-white/10 text-[#9aa3b2] hover:text-white hover:bg-white/5"
@@ -433,7 +423,6 @@ export function ReflectionApp({ onExit, notify, requestedEntry, onEntryRequestCo
           onAddToHousehold={() => void addEntryToHousehold(selectedEntryFresh)}
         />
       )}
-      {showAssistant && <AssistantDrawer scope="reflection" onClose={() => setShowAssistant(false)} />}
     </div>
   );
 }
@@ -456,40 +445,61 @@ function ReflectionDetailDialog({ entry, categoryLabel, categoryIcon, statusOpti
   const canPlan = ['idea', 'plan', 'totest'].includes(entry.category);
   const canAddToHousehold = ['idea', 'plan'].includes(entry.category);
   return (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="reflection-detail-title" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/10 bg-[#11151b] p-5 text-[#e6e9ef] shadow-2xl sm:p-6">
-        <div className="flex items-start gap-3">
-          <span className="text-2xl" aria-hidden="true">{categoryIcon}</span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-bold uppercase tracking-[.15em] text-violet-300">{categoryLabel}</div>
-            <h2 id="reflection-detail-title" className="mt-1 text-xl font-bold leading-snug">{entry.title || categoryLabel}</h2>
+    <div
+      className="reflection-detail-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reflection-detail-title"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <section className="reflection-detail-panel w-full max-w-3xl rounded-[26px] shadow-2xl">
+        <header className="reflection-detail-header flex items-start gap-3 px-5 py-4 sm:px-7 sm:py-5">
+          <span className="reflection-detail-icon grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-xl" aria-hidden="true">{categoryIcon}</span>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <div className="reflection-detail-eyebrow text-[10px] font-bold uppercase tracking-[.16em]">Запись · {categoryLabel}</div>
+            <h2 id="reflection-detail-title" className="reflection-detail-title mt-1 text-lg font-bold leading-snug sm:text-xl">{entry.title || categoryLabel}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Закрыть просмотр" className="rounded-xl p-2 text-[#9aa3b2] hover:bg-white/10"><X className="h-4 w-4" /></button>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {entry.status && <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_COLORS[entry.status] || 'border-white/15 bg-white/5 text-[#c3cad8]'}`}>{statusLabels[entry.status] || entry.status}</span>}
-          {entry.pinned && <span className="inline-flex items-center gap-1 text-[11px] text-amber-300"><Pin className="h-3 w-3" />Закреплена</span>}
-          <span className="ml-auto text-[10px] text-[#7e8796]">{fmtDateTime(entry.updated_at)}</span>
-        </div>
-        {entry.content && <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-sm leading-relaxed text-[#cfd6e2]">{entry.content}</div>}
-        {entities.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-1.5"><span className="mr-1 text-[10px] uppercase tracking-wide text-[#7e8796]">Связанные темы</span>{entities.map((entity) => <EntityBadge key={entity.id} entity={entity} />)}</div>}
-        {entry.audio_url && <audio controls src={entry.audio_url} className="mt-4 w-full" />}
-        {statusOptions.length > 0 && (
-          <div className="mt-4">
-            <div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[#7e8796]">Статус</div>
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => onStatusChange('')} className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${!entry.status ? 'border-white/30 bg-white/10 text-white' : 'border-white/10 text-[#9aa3b2]'}`}>Без статуса</button>
-              {statusOptions.map((status) => <button key={status} type="button" onClick={() => onStatusChange(status)} className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${entry.status === status ? STATUS_COLORS[status] || 'border-white/30 bg-white/10 text-white' : 'border-white/10 text-[#9aa3b2]'}`}>{statusLabels[status] || status}</button>)}
-            </div>
+          <button type="button" onClick={onClose} aria-label="Закрыть просмотр" className="reflection-detail-close rounded-xl p-2 transition"><X className="h-4 w-4" /></button>
+        </header>
+
+        <div className="reflection-detail-body space-y-5 px-5 py-5 sm:px-7 sm:py-6">
+          <div className="reflection-detail-meta flex flex-wrap items-center gap-2 text-[11px]">
+            {entry.status && <span className="reflection-detail-status" data-status={entry.status}>{statusLabels[entry.status] || entry.status}</span>}
+            {entry.pinned && <span className="reflection-detail-pinned inline-flex items-center gap-1"><Pin className="h-3 w-3" /> Закреплена</span>}
+            <span className="ml-auto">Обновлено · {fmtDateTime(entry.updated_at)}</span>
           </div>
-        )}
-        <div className="mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-4">
-          {canPlan && <button type="button" onClick={onAddToPlanner} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600"><CalendarPlus className="h-3.5 w-3.5" /> Добавить в планер</button>}
-          {canAddToHousehold && <button type="button" onClick={onAddToHousehold} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-[#cfd6e2] hover:bg-white/10"><House className="h-3.5 w-3.5" /> Добавить в бытовые дела</button>}
-          <button type="button" onClick={onTogglePin} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-[#cfd6e2] hover:bg-white/10"><Pin className="h-3.5 w-3.5" />{entry.pinned ? 'Открепить' : 'Закрепить'}</button>
-          <button type="button" onClick={onEdit} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-[#cfd6e2] hover:bg-white/10"><Pencil className="h-3.5 w-3.5" /> Редактировать</button>
-          <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"><Trash2 className="h-3.5 w-3.5" /> Удалить</button>
+
+          <div className="reflection-detail-content whitespace-pre-wrap rounded-2xl p-4 text-sm leading-7 sm:p-5">
+            {entry.content || <span className="reflection-detail-empty">В этой записи пока нет текста.</span>}
+          </div>
+
+          {entities.length > 0 && (
+            <section>
+              <div className="reflection-detail-section-label mb-2 text-[10px] font-bold uppercase tracking-[.12em]">Связанные темы</div>
+              <div className="flex flex-wrap gap-1.5">{entities.map((entity) => <EntityBadge key={entity.id} entity={entity} />)}</div>
+            </section>
+          )}
+
+          {entry.audio_url && <audio controls src={entry.audio_url} className="w-full" />}
+
+          {statusOptions.length > 0 && (
+            <section>
+              <div className="reflection-detail-section-label mb-2 text-[10px] font-bold uppercase tracking-[.12em]">Статус записи</div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => onStatusChange('')} aria-pressed={!entry.status} className="reflection-detail-status-button" data-active={!entry.status}>Без статуса</button>
+                {statusOptions.map((status) => <button key={status} type="button" onClick={() => onStatusChange(status)} aria-pressed={entry.status === status} className="reflection-detail-status-button" data-active={entry.status === status} data-status={status}>{statusLabels[status] || status}</button>)}
+              </div>
+            </section>
+          )}
         </div>
+
+        <footer className="reflection-detail-actions flex flex-wrap items-center gap-2 px-5 py-4 sm:px-7">
+          {canPlan && <button type="button" onClick={onAddToPlanner} className="reflection-detail-button reflection-detail-button-primary"><CalendarPlus className="h-4 w-4" /> Добавить в Планер</button>}
+          {canAddToHousehold && <button type="button" onClick={onAddToHousehold} className="reflection-detail-button reflection-detail-button-secondary"><House className="h-4 w-4" /> В бытовые дела</button>}
+          <button type="button" onClick={onTogglePin} className="reflection-detail-button reflection-detail-button-secondary"><Pin className="h-4 w-4" />{entry.pinned ? 'Открепить' : 'Закрепить'}</button>
+          <button type="button" onClick={onEdit} className="reflection-detail-button reflection-detail-button-secondary sm:ml-auto"><Pencil className="h-4 w-4" /> Редактировать</button>
+          <button type="button" onClick={onDelete} className="reflection-detail-button reflection-detail-button-danger"><Trash2 className="h-4 w-4" /> Удалить</button>
+        </footer>
       </section>
     </div>
   );

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BookOpenText,
   BriefcaseBusiness,
   CalendarCheck2,
@@ -8,6 +9,8 @@ import {
   Lightbulb,
   Moon,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenLine,
   Sparkles,
   Sun,
@@ -18,6 +21,7 @@ import type { LucideIcon } from 'lucide-react';
 import { LIFE_OS_THEMES, LifeOsTheme } from '../theme';
 
 export type LifeOsSection = 'hub' | 'work' | 'planner' | 'chitalka' | 'bio' | 'reflection' | 'learning' | 'household' | 'finance';
+export type LifeOsNavMode = 'expanded' | 'compact' | 'hidden';
 
 type NavLink = { id: LifeOsSection; label: string; icon: LucideIcon };
 type NavGroup = { title: string; links: NavLink[] };
@@ -56,20 +60,35 @@ const SIDEBAR_GROUPS: NavGroup[] = [
 export function GlobalNav({
   active,
   theme,
+  navMode,
+  readerMode,
+  canGoBack,
+  backLabel,
   onThemeChange,
   onNavigate,
   onQuickCapture,
+  onBack,
+  onNavModeChange,
 }: {
   active: LifeOsSection;
   theme: LifeOsTheme;
+  navMode: LifeOsNavMode;
+  readerMode: boolean;
+  canGoBack: boolean;
+  backLabel?: string;
   onThemeChange: (theme: LifeOsTheme) => void;
   onNavigate: (section: LifeOsSection) => void;
   onQuickCapture: () => void;
+  onBack: () => void;
+  onNavModeChange: (mode: LifeOsNavMode) => void;
 }) {
   const [openMenu, setOpenMenu] = useState<'spaces' | 'theme' | null>(null);
   const desktopRootRef = useRef<HTMLElement>(null);
   const mobileRootRef = useRef<HTMLElement>(null);
   const themeLabel = LIFE_OS_THEMES.find((item) => item.id === theme)?.label || 'Дневная';
+  const captureShortcutLabel = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform)
+    ? '⌘⌥K'
+    : 'Ctrl+Alt+K';
   const ThemeIcon = theme === 'night' ? Moon : theme === 'evening' ? Sunset : Sun;
 
   useEffect(() => {
@@ -89,6 +108,13 @@ export function GlobalNav({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
+
+  useEffect(() => {
+    const aside = desktopRootRef.current;
+    if (!aside) return;
+    if (navMode === 'hidden') aside.setAttribute('inert', '');
+    else aside.removeAttribute('inert');
+  }, [navMode]);
 
   const navigate = (section: LifeOsSection) => {
     onNavigate(section);
@@ -166,21 +192,42 @@ export function GlobalNav({
 
   return (
     <>
-      <aside className="lifeos-desktop-sidebar" ref={desktopRootRef} aria-label="Навигация Уклада">
+      <aside
+        className={`lifeos-desktop-sidebar ${navMode === 'compact' ? 'is-compact' : ''} ${navMode === 'hidden' ? 'is-hidden' : ''}`}
+        ref={desktopRootRef}
+        aria-label="Навигация Уклада"
+        aria-hidden={navMode === 'hidden'}
+      >
         <div className="lifeos-sidebar-scroll">
-          <button type="button" onClick={() => navigate('hub')} className="lifeos-brand lifeos-sidebar-brand" aria-label="Уклад — перейти на Сегодня">
-            <span className="lifeos-brand-mark"><Sparkles className="h-4 w-4" /></span>
-            <span className="lifeos-brand-copy"><strong>Уклад</strong><small>твоя система жизни</small></span>
-          </button>
+          <div className="lifeos-sidebar-brand-row">
+            <button type="button" onClick={() => navigate('hub')} className="lifeos-brand lifeos-sidebar-brand" aria-label="Уклад — перейти на Сегодня" title="Уклад · Сегодня">
+              <span className="lifeos-brand-mark"><Sparkles className="h-4 w-4" /></span>
+              <span className="lifeos-brand-copy"><strong>Уклад</strong><small>твоя система жизни</small></span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavModeChange(navMode === 'expanded' ? 'compact' : 'expanded')}
+              aria-label={navMode === 'expanded' ? 'Свернуть главное меню' : 'Развернуть главное меню'}
+              title={navMode === 'expanded' ? 'Свернуть меню' : 'Развернуть меню'}
+              className="lifeos-sidebar-collapse"
+            >
+              {navMode === 'expanded' ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+            </button>
+          </div>
+
+          {canGoBack && <button type="button" onClick={onBack} className="lifeos-sidebar-back" title={`Вернуться в раздел «${backLabel}»`}>
+            <ArrowLeft className="h-4 w-4 shrink-0" /><span>Назад · {backLabel}</span>
+          </button>}
 
           <button
             type="button"
             onClick={() => { setOpenMenu(null); onQuickCapture(); }}
             className="lifeos-capture-button lifeos-sidebar-capture"
-            title="Быстро сохранить мысль или дело"
+            aria-keyshortcuts="Control+Alt+K Meta+Alt+K"
+            title={`Быстро сохранить мысль или дело · ${captureShortcutLabel}`}
           >
             <span className="inline-flex items-center gap-2"><PenLine className="h-4 w-4" />Записать</span>
-            <kbd>Ctrl K</kbd>
+            <kbd>{captureShortcutLabel}</kbd>
           </button>
 
           <nav className="lifeos-sidebar-nav" aria-label="Все разделы">
@@ -197,6 +244,7 @@ export function GlobalNav({
                         type="button"
                         onClick={() => navigate(link.id)}
                         aria-current={selected ? 'page' : undefined}
+                        title={link.label}
                         className={`lifeos-nav-link ${selected ? 'is-active' : ''}`}
                       >
                         <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={selected ? 2.2 : 1.8} />
@@ -211,6 +259,9 @@ export function GlobalNav({
         </div>
 
         <div className="lifeos-sidebar-footer">
+          <button type="button" onClick={() => onNavModeChange('hidden')} className="lifeos-sidebar-hide" title="Полностью скрыть главное меню">
+            <PanelLeftClose className="h-4 w-4" /><span>Скрыть меню</span>
+          </button>
           <div className="relative">
             <button
               type="button"
@@ -230,7 +281,7 @@ export function GlobalNav({
         </div>
       </aside>
 
-      <header className="lifeos-global-header shrink-0" ref={mobileRootRef}>
+      <header className={`lifeos-global-header shrink-0 ${readerMode && navMode !== 'expanded' ? 'is-reader-collapsed' : ''}`} ref={mobileRootRef}>
         <div className="lifeos-nav-inner">
           <button type="button" onClick={() => navigate('hub')} className="lifeos-brand" aria-label="Уклад — перейти на Сегодня">
             <span className="lifeos-brand-mark"><Sparkles className="h-4 w-4" /></span>
@@ -238,6 +289,9 @@ export function GlobalNav({
           </button>
 
           <div className="lifeos-nav-actions">
+            {canGoBack && <button type="button" onClick={onBack} aria-label={`Назад в раздел «${backLabel}»`} title={`Назад · ${backLabel}`} className="lifeos-nav-utility lifeos-mobile-back">
+              <ArrowLeft className="h-4 w-4" /><span>Назад</span>
+            </button>}
             <div className="relative">
               <button
                 type="button"
@@ -253,7 +307,13 @@ export function GlobalNav({
               {openMenu === 'spaces' && renderSecondaryOptions()}
             </div>
 
-            <button type="button" onClick={() => { setOpenMenu(null); onQuickCapture(); }} className="lifeos-capture-button" title="Быстро сохранить мысль или дело">
+            <button
+              type="button"
+              onClick={() => { setOpenMenu(null); onQuickCapture(); }}
+              className="lifeos-capture-button"
+              aria-keyshortcuts="Control+Alt+K Meta+Alt+K"
+              title={`Быстро сохранить мысль или дело · ${captureShortcutLabel}`}
+            >
               <PenLine className="h-4 w-4" /><span>Записать</span>
             </button>
 
@@ -275,6 +335,15 @@ export function GlobalNav({
         </div>
         {renderPrimaryNav()}
       </header>
+      {navMode === 'hidden' && <button
+        type="button"
+        onClick={() => onNavModeChange(readerMode ? 'compact' : 'expanded')}
+        aria-label="Показать главное меню"
+        title="Показать главное меню"
+        className="lifeos-nav-restore"
+      >
+        <PanelLeftOpen className="h-4 w-4" /><span>Меню</span>
+      </button>}
     </>
   );
 }

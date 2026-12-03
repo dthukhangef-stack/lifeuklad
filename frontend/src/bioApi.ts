@@ -24,11 +24,14 @@ async function checkMode(): Promise<boolean> {
     }
     const ctrl = new AbortController();
     const t = window.setTimeout(() => ctrl.abort(), 1200);
-    // Any HTTP response (even 401 when password protection is on) means the
-    // server is reachable — only a network/timeout failure means "offline".
-    await fetch('/api/auth/status', { signal: ctrl.signal });
-    window.clearTimeout(t);
-    serverAvailable = true;
+    try {
+      const response = await fetch('/api/auth/status', { signal: ctrl.signal });
+      // Keep 4xx (for example an auth challenge) as a reachable server;
+      // a 5xx response should leave the feature in offline mode.
+      serverAvailable = response.status < 500;
+    } finally {
+      window.clearTimeout(t);
+    }
   } catch {
     serverAvailable = false;
   }

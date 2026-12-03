@@ -24,9 +24,14 @@ async function checkMode(): Promise<boolean> {
     }
     const ctrl = new AbortController();
     const t = window.setTimeout(() => ctrl.abort(), 1200);
-    await fetch('/api/auth/status', { signal: ctrl.signal });
-    window.clearTimeout(t);
-    serverAvailable = true;
+    try {
+      const response = await fetch('/api/auth/status', { signal: ctrl.signal });
+      // Keep 4xx (for example an auth challenge) as a reachable server;
+      // a 5xx response should leave the feature in offline mode.
+      serverAvailable = response.status < 500;
+    } finally {
+      window.clearTimeout(t);
+    }
   } catch {
     serverAvailable = false;
   }
@@ -57,6 +62,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 export const learningApi = {
   isServerMode: () => serverAvailable,
+  ensureServerMode: () => checkMode(),
 
   // ---------- Topics ----------
   listTopics: async (params: { status?: string; q?: string; archived?: boolean } = {}): Promise<{ topics: LearnTopic[] }> => {
@@ -139,11 +145,13 @@ export const learningApi = {
     if (await checkMode()) return jsonReq(`/api/learning/audio${qs(params)}`);
     return learningOfflineApi.listAudio(params);
   },
-  createAudioNote: async (opts: { audioBlob: Blob; filename: string; topicId: string; entryId?: string | null }): Promise<LearnAudioNote> => {
+  createAudioNote: async (opts: { audioBlob: Blob; filename: string; topicId: string; entryId?: string | null; title?: string; comment?: string }): Promise<LearnAudioNote> => {
     if (await checkMode()) {
       const fd = new FormData();
       fd.append('audio', opts.audioBlob, opts.filename);
       fd.append('topic_id', opts.topicId);
+      fd.append('title', opts.title?.trim() || '');
+      fd.append('comment', opts.comment?.trim() || '');
       if (opts.entryId) fd.append('entry_id', opts.entryId);
       const res = await authFetch('/api/learning/audio', { method: 'POST', body: fd });
       if (!res.ok) throw new Error(await res.text());
@@ -151,7 +159,13 @@ export const learningApi = {
     }
     throw new Error('offline-handled-by-caller');
   },
-  createAudioNoteOffline: (payload: { topic_id: string; entry_id?: string | null; transcript: string }) =>
+  createAudioTextNote: async (payload: { topic_id: string; entry_id?: string | null; title: string; transcript: string; comment: string }): Promise<LearnAudioNote> => {
+    if (await checkMode()) {
+      return jsonReq('/api/learning/audio/text', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(payload) });
+    }
+    return learningOfflineApi.createAudioNoteOffline(payload);
+  },
+  createAudioNoteOffline: (payload: { topic_id: string; entry_id?: string | null; title?: string; transcript: string; comment?: string; audioBlob?: Blob; duration_sec?: number }) =>
     learningOfflineApi.createAudioNoteOffline(payload),
   deleteAudio: async (id: string): Promise<{ ok: boolean }> => {
     if (await checkMode()) return jsonReq(`/api/learning/audio/${id}`, { method: 'DELETE' });

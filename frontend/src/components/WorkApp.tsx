@@ -17,13 +17,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { makeWorkActionRef, parseWorkActionRef } from '../crossLinks';
+import { getLinkedWorkActionId, parseWorkActionRef } from '../crossLinks';
 import {
   addPlannerTask,
   loadPlannerState,
   localDayKey,
+  requestPlannerTaskOpen,
   PlannerState,
   PlannerTask,
+  removePlannerTask,
   setPlannerTaskDone,
   subscribePlanner,
   updatePlannerTask,
@@ -45,7 +47,7 @@ import {
 } from '../workStore';
 
 function getLinkedPlannerTask(actionId: string, tasks: PlannerTask[]): PlannerTask | undefined {
-  return tasks.find((task) => !task.done && parseWorkActionRef(task.sourceRef)?.actionId === actionId);
+  return tasks.find((task) => !task.done && getLinkedWorkActionId(task) === actionId);
 }
 
 function dateLabel(dateKey: string, time: string): string {
@@ -81,7 +83,7 @@ export function WorkApp({
   const [planner, setPlanner] = useState<PlannerState>(() => loadPlannerState());
   const [section, setSection] = useState<'projects' | 'actions'>('projects');
   const [projectFilter, setProjectFilter] = useState<ProjectStatus>('active');
-  const [actionFilter, setActionFilter] = useState<'open' | 'unassigned' | 'done'>('open');
+  const [actionFilter, setActionFilter] = useState<'open' | 'done'>('open');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectEditorOpen, setProjectEditorOpen] = useState(false);
   const [actionEditorOpen, setActionEditorOpen] = useState(false);
@@ -103,14 +105,16 @@ export function WorkApp({
     if (!requestedAction) return;
     const action = work.actions.find((item) => item.id === requestedAction.actionId);
     if (action) {
-      if (action.done) {
+      if (action.projectId) {
+        const project = work.projects.find((item) => item.id === action.projectId);
+        setSection('projects');
+        if (project) setProjectFilter(project.status);
+        setSelectedProjectId(action.projectId);
+        setActionFilter('open');
+      } else if (action.done) {
         setSection('actions');
         setSelectedProjectId(null);
         setActionFilter('done');
-      } else if (action.projectId) {
-        setSection('projects');
-        setSelectedProjectId(action.projectId);
-        setActionFilter('open');
       } else {
         setSection('actions');
         setSelectedProjectId(null);
@@ -119,7 +123,7 @@ export function WorkApp({
       setPendingActionFocus(action.id);
     }
     onRequestConsumed();
-  }, [requestedAction?.seq, work.actions, onRequestConsumed]);
+  }, [requestedAction?.seq, work.actions, work.projects, onRequestConsumed]);
 
   useEffect(() => {
     if (!requestedProject) return;
@@ -146,7 +150,9 @@ export function WorkApp({
     : null;
   const activeProjects = work.projects.filter((project) => project.status === 'active');
   const openActions = work.actions.filter((action) => !action.done);
-  const readyToDo = openActions.filter((action) => !getLinkedPlannerTask(action.id, planner.tasks)).length;
+  const standaloneOpenActions = openActions.filter((action) => !action.projectId);
+  const standaloneDoneCount = work.actions.filter((action) => action.done && !action.projectId).length;
+  const readyToDo = standaloneOpenActions.filter((action) => !getLinkedPlannerTask(action.id, planner.tasks)).length;
   const projectsForFilter = useMemo(
     () => work.projects.filter((project) => project.status === projectFilter).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [work.projects, projectFilter]
@@ -158,10 +164,9 @@ export function WorkApp({
     }
   }, [section, projectsForFilter, selectedProjectId]);
   const visibleActions = useMemo(() => {
-    if (actionFilter === 'done') return work.actions.filter((action) => action.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
-    if (actionFilter === 'unassigned') return openActions.filter((action) => !action.projectId);
-    return openActions;
-  }, [work.actions, openActions, actionFilter]);
+    if (actionFilter === 'done') return work.actions.filter((action) => action.done && !action.projectId).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
+    return standaloneOpenActions;
+  }, [work.actions, standaloneOpenActions, actionFilter]);
   const projectForAction = (action: WorkAction) => action.projectId
     ? work.projects.find((project) => project.id === action.projectId) || null
     : null;
@@ -188,8 +193,9 @@ export function WorkApp({
       setProjectFilter(projectStatus);
       const projectLabel = `Проект · ${projectTitle.trim()}`;
       work.actions.filter((action) => action.projectId === editingProject.id).forEach((action) => {
-        planner.tasks.filter((task) => parseWorkActionRef(task.sourceRef)?.actionId === action.id).forEach((task) => {
-          updatePlannerTask(task.id, { sourceLabel: projectLabel });
+        planner.tasks.filter((task) => getLinkedWorkActionId(task) === action.id).forEach((task) => {
+          const legacyWorkSource = parseWorkActionRef(task.sourceRef)?.actionId === action.id;
+          if (!task.sourceRef || legacyWorkSource) updatePlannerTask(task.id, { sourceLabel: projectLabel });
         });
       });
       setPlanner(loadPlannerState());
@@ -222,23 +228,45 @@ export function WorkApp({
   const saveAction = (event: React.FormEvent) => {
     event.preventDefault();
     if (!actionTitle.trim()) return;
+    const targetProject = work.projects.find((project) => project.id === actionProjectId) || null;
     if (editingAction) {
       setWork(updateWorkAction(editingAction.id, {
         title: actionTitle,
         notes: actionNotes,
         projectId: actionProjectId || null,
       }));
-      const linkedProject = work.projects.find((project) => project.id === actionProjectId);
-      const linkedLabel = linkedProject ? `Проект · ${linkedProject.title}` : 'Дело из раздела «Работа»';
-      planner.tasks.filter((task) => parseWorkActionRef(task.sourceRef)?.actionId === editingAction.id).forEach((task) => {
-        updatePlannerTask(task.id, { title: actionTitle.trim(), notes: actionNotes.trim(), sourceLabel: linkedLabel });
+      const linkedTasks = planner.tasks.filter((task) => getLinkedWorkActionId(task) === editingAction.id);
+      linkedTasks.forEach((task) => {
+        const legacyWorkSource = parseWorkActionRef(task.sourceRef)?.actionId === editingAction.id;
+        const projectLabel = targetProject ? `Проект · ${targetProject.title}` : 'Дело из раздела «Работа»';
+        updatePlannerTask(task.id, {
+          title: actionTitle.trim(),
+          notes: actionNotes.trim(),
+          ...(!task.sourceRef || legacyWorkSource ? { sourceLabel: projectLabel } : {}),
+        });
       });
       setPlanner(loadPlannerState());
-      notify('Дело обновлено');
+      notify(actionProjectId ? 'Шаг сохранён только в проекте' : 'Дело обновлено');
     } else {
-      addWorkAction({ title: actionTitle, notes: actionNotes, projectId: actionProjectId || null });
+      const action = addWorkAction({ title: actionTitle, notes: actionNotes, projectId: actionProjectId || null });
       setWork(loadWorkState());
-      notify('Дело сохранено — его можно запланировать позже.');
+      if (action.projectId && targetProject) {
+        setSection('projects');
+        setProjectFilter(targetProject.status);
+        setSelectedProjectId(targetProject.id);
+        notify('Шаг добавлен в проект и останется только в его списке');
+      } else {
+        notify('Дело сохранено — его можно запланировать позже.');
+      }
+    }
+    if (editingAction && actionProjectId && targetProject) {
+      setSection('projects');
+      setProjectFilter(targetProject.status);
+      setSelectedProjectId(targetProject.id);
+    } else if (editingAction?.projectId && !actionProjectId) {
+      setSection('actions');
+      setSelectedProjectId(null);
+      setActionFilter(editingAction.done ? 'done' : 'open');
     }
     setActionEditorOpen(false);
     setEditingAction(null);
@@ -246,7 +274,7 @@ export function WorkApp({
 
   const toggleAction = (action: WorkAction) => {
     const nextDone = !action.done;
-    const linkedTasks = planner.tasks.filter((task) => parseWorkActionRef(task.sourceRef)?.actionId === action.id);
+    const linkedTasks = planner.tasks.filter((task) => getLinkedWorkActionId(task) === action.id);
     linkedTasks.forEach((task) => {
       if (task.done !== nextDone) setPlannerTaskDone(task.id, nextDone);
     });
@@ -258,6 +286,7 @@ export function WorkApp({
   const addActionToPlan = (action: WorkAction) => {
     const existing = getLinkedPlannerTask(action.id, planner.tasks);
     if (existing) {
+      requestPlannerTaskOpen(existing.id);
       onOpenPlanner();
       return;
     }
@@ -274,8 +303,9 @@ export function WorkApp({
       energy: 'steady',
       reminderMinutes: 15,
       reminderChannel: 'none',
-      sourceRef: makeWorkActionRef(action.id),
+      sourceRef: '',
       sourceLabel: project ? `Проект · ${project.title}` : 'Дело из раздела «Работа»',
+      workActionId: action.id,
     });
     setPlanner(loadPlannerState());
     notify('Добавлено в план на сегодня');
@@ -284,12 +314,20 @@ export function WorkApp({
 
   const deleteAction = (action: WorkAction) => {
     if (!window.confirm(`Удалить дело «${action.title}»?`)) return;
-    const linkedTasks = planner.tasks.filter((task) => parseWorkActionRef(task.sourceRef)?.actionId === action.id);
+    const linkedTasks = planner.tasks.filter((task) => getLinkedWorkActionId(task) === action.id);
     linkedTasks.forEach((task) => {
-      // Remove only the link in the plan: keep a planned copy as a standalone step.
-      // The source label is still a useful breadcrumb, but it no longer points to a deleted action.
-      // Updating the link is safer than deleting work from the planner by surprise.
-      updatePlannerTask(task.id, { sourceRef: '', sourceLabel: '' });
+      if (action.projectId) {
+        removePlannerTask(task.id);
+        return;
+      }
+      // An independent Planner step can outlive the optional Work link.
+      const legacyWorkSource = parseWorkActionRef(task.sourceRef)?.actionId === action.id;
+      const hasAnotherSource = !!task.sourceRef && !legacyWorkSource;
+      updatePlannerTask(task.id, {
+        workActionId: '',
+        ...(!hasAnotherSource ? { sourceLabel: '' } : {}),
+        ...(legacyWorkSource ? { sourceRef: '' } : {}),
+      });
     });
     setWork(removeWorkAction(action.id));
     setPlanner(loadPlannerState());
@@ -300,9 +338,15 @@ export function WorkApp({
     if (!window.confirm(`Удалить проект «${project.title}»? Его дела останутся в разделе «Без проекта».`)) return;
     const actionIds = new Set(work.actions.filter((action) => action.projectId === project.id).map((action) => action.id));
     planner.tasks.filter((task) => {
-      const ref = parseWorkActionRef(task.sourceRef);
-      return ref ? actionIds.has(ref.actionId) : false;
-    }).forEach((task) => updatePlannerTask(task.id, { sourceLabel: 'Дело из раздела «Работа»' }));
+      const actionId = getLinkedWorkActionId(task);
+      return actionId ? actionIds.has(actionId) : false;
+    }).forEach((task) => {
+      const linkedActionId = getLinkedWorkActionId(task);
+      const legacyWorkSource = parseWorkActionRef(task.sourceRef)?.actionId === linkedActionId;
+      if (!task.sourceRef || legacyWorkSource) {
+        updatePlannerTask(task.id, { sourceLabel: 'Дело из раздела «Работа»' });
+      }
+    });
     setPlanner(loadPlannerState());
     setWork(removeWorkProject(project.id));
     setSelectedProjectId(null);
@@ -354,7 +398,7 @@ export function WorkApp({
 
           <div className="lifeos-work-tabs mb-5 flex w-fit items-center gap-1 rounded-2xl p-1" role="tablist" aria-label="Рабочее пространство">
             <button type="button" role="tab" aria-selected={section === 'projects'} onClick={() => { setSection('projects'); setActionFilter('open'); }} className={`lifeos-work-tab ${section === 'projects' ? 'is-active' : ''}`}><FolderKanban className="h-4 w-4" /> Проекты</button>
-            <button type="button" role="tab" aria-selected={section === 'actions'} onClick={() => { setSection('actions'); setSelectedProjectId(null); }} className={`lifeos-work-tab ${section === 'actions' ? 'is-active' : ''}`}><ListTodo className="h-4 w-4" /> Дела <span className="lifeos-count-pill">{openActions.length}</span></button>
+            <button type="button" role="tab" aria-selected={section === 'actions'} onClick={() => { setSection('actions'); setSelectedProjectId(null); }} className={`lifeos-work-tab ${section === 'actions' ? 'is-active' : ''}`}><ListTodo className="h-4 w-4" /> Дела <span className="lifeos-count-pill">{standaloneOpenActions.length}</span></button>
           </div>
 
           {section === 'projects' ? (
@@ -395,16 +439,12 @@ export function WorkApp({
                     <ProjectDetail
                       project={selectedProject}
                       actions={work.actions.filter((action) => action.projectId === selectedProject.id)}
-                      plannerTasks={planner.tasks}
                       onEdit={() => openProjectEditor(selectedProject)}
                       onDelete={() => deleteProject(selectedProject)}
                       onAddAction={() => openActionEditor(undefined, selectedProject.id)}
                       onToggleAction={toggleAction}
-                      onPlanAction={addActionToPlan}
-                      onOpenPlanner={onOpenPlanner}
                       onEditAction={(action) => openActionEditor(action)}
                       onDeleteAction={deleteAction}
-                      onOpenProject={openProject}
                     />
                   ) : (
                     <div className="lifeos-empty-panel lifeos-work-select-empty">
@@ -418,20 +458,19 @@ export function WorkApp({
             </>
           ) : (
             <>
-              <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Фильтр дел">
-                <button type="button" role="tab" aria-selected={actionFilter === 'open'} onClick={() => setActionFilter('open')} className={`lifeos-filter-chip ${actionFilter === 'open' ? 'is-active' : ''}`}>Все открытые <span>{openActions.length}</span></button>
-                <button type="button" role="tab" aria-selected={actionFilter === 'unassigned'} onClick={() => setActionFilter('unassigned')} className={`lifeos-filter-chip ${actionFilter === 'unassigned' ? 'is-active' : ''}`}>Без проекта <span>{openActions.filter((action) => !action.projectId).length}</span></button>
-                <button type="button" role="tab" aria-selected={actionFilter === 'done'} onClick={() => setActionFilter('done')} className={`lifeos-filter-chip ${actionFilter === 'done' ? 'is-active' : ''}`}>Готово <span>{work.actions.filter((action) => action.done).length}</span></button>
+              <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Фильтр самостоятельных дел">
+                <button type="button" role="tab" aria-selected={actionFilter === 'open'} onClick={() => setActionFilter('open')} className={`lifeos-filter-chip ${actionFilter === 'open' ? 'is-active' : ''}`}>Открытые <span>{standaloneOpenActions.length}</span></button>
+                <button type="button" role="tab" aria-selected={actionFilter === 'done'} onClick={() => setActionFilter('done')} className={`lifeos-filter-chip ${actionFilter === 'done' ? 'is-active' : ''}`}>Готово <span>{standaloneDoneCount}</span></button>
               </div>
               {visibleActions.length ? (
                 <div className="space-y-3">
-                  {visibleActions.map((action) => <WorkActionRow key={action.id} action={action} project={projectForAction(action)} linkedTask={getLinkedPlannerTask(action.id, planner.tasks)} onToggle={toggleAction} onPlan={addActionToPlan} onOpenPlanner={onOpenPlanner} onEdit={(item) => openActionEditor(item)} onDelete={deleteAction} onOpenProject={openProject} />)}
+                  {visibleActions.map((action) => <WorkActionRow key={action.id} action={action} project={projectForAction(action)} linkedTask={getLinkedPlannerTask(action.id, planner.tasks)} onToggle={toggleAction} onPlan={addActionToPlan} onOpenPlanner={onOpenPlanner} onEdit={(item) => openActionEditor(item)} onDelete={deleteAction} />)}
                 </div>
               ) : (
                 <div className="lifeos-empty-panel">
                   <span className="lifeos-empty-icon"><ListTodo className="h-5 w-5" /></span>
-                  <h3>{actionFilter === 'done' ? 'Завершённых дел пока нет' : actionFilter === 'unassigned' ? 'Все открытые дела привязаны к проектам' : 'Список свободен'}</h3>
-                  <p>{actionFilter === 'done' ? 'Завершённые дела останутся здесь, чтобы к ним можно было вернуться.' : 'Запиши конкретное действие, не назначая ему срок. Когда понадобится, отправь его в Планер.'}</p>
+                  <h3>{actionFilter === 'done' ? 'Завершённых самостоятельных дел пока нет' : 'Самостоятельных дел пока нет'}</h3>
+                  <p>{actionFilter === 'done' ? 'Завершённые самостоятельные дела останутся здесь, чтобы к ним можно было вернуться.' : 'Дела проекта видны только внутри проекта. Здесь — только то, что пока не относится к проекту.'}</p>
                   {actionFilter !== 'done' && <button type="button" onClick={() => openActionEditor(undefined, null)} className="lifeos-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus className="h-4 w-4" /> Добавить дело</button>}
                 </div>
               )}
@@ -490,7 +529,7 @@ function ProjectCard({ project, actions, selected, onOpen }: { project: WorkProj
         {project.description || project.outcome || 'Добавь описание или желаемый результат.'}
       </p>
       <div className="mt-3 flex items-center justify-between gap-2 text-[11px] lifeos-muted">
-        <span>{done}/{actions.length} дел готово</span>
+        <span>{done}/{actions.length} шагов готово</span>
         <strong className="lifeos-project-progress-label">{progress}%</strong>
       </div>
       <div className="lifeos-progress-track mt-1.5"><span style={{ width: `${progress}%` }} /></div>
@@ -502,31 +541,23 @@ function ProjectCard({ project, actions, selected, onOpen }: { project: WorkProj
 function ProjectDetail({
   project,
   actions,
-  plannerTasks,
   onBack,
   onEdit,
   onDelete,
   onAddAction,
   onToggleAction,
-  onPlanAction,
-  onOpenPlanner,
   onEditAction,
   onDeleteAction,
-  onOpenProject,
 }: {
   project: WorkProject;
   actions: WorkAction[];
-  plannerTasks: PlannerTask[];
   onBack?: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onAddAction: () => void;
   onToggleAction: (action: WorkAction) => void;
-  onPlanAction: (action: WorkAction) => void;
-  onOpenPlanner: () => void;
   onEditAction: (action: WorkAction) => void;
   onDeleteAction: (action: WorkAction) => void;
-  onOpenProject: (project: WorkProject) => void;
 }) {
   const openActions = actions.filter((action) => !action.done);
   const doneActions = actions.filter((action) => action.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
@@ -539,13 +570,13 @@ function ProjectDetail({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="lifeos-project-status"><span className={`lifeos-status-dot ${project.status}`} />{STATUS_LABEL[project.status]}</span>
-              <span className="lifeos-muted text-xs">{openActions.length} открытых дел</span>
+              <span className="lifeos-muted text-xs">{openActions.length} открытых шагов</span>
             </div>
             <h2 className="mt-3 text-2xl font-bold leading-tight sm:text-3xl">{project.title}</h2>
             {project.outcome && <div className="mt-4 flex max-w-3xl items-start gap-3 rounded-2xl px-4 py-3 lifeos-project-next"><Target className="mt-0.5 h-4 w-4 shrink-0 lifeos-accent-text" /><div><div className="lifeos-eyebrow">КАК ВЫГЛЯДИТ ГОТОВЫЙ РЕЗУЛЬТАТ</div><p className="mt-1 text-sm font-medium leading-relaxed">{project.outcome}</p></div></div>}
             {project.description && <p className="mt-4 max-w-3xl whitespace-pre-wrap text-sm leading-relaxed lifeos-muted">{project.description}</p>}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <button type="button" onClick={onEdit} className="lifeos-quiet-button inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"><Pencil className="h-3.5 w-3.5" /> Изменить</button>
             <button type="button" onClick={onDelete} aria-label="Удалить проект" title="Удалить проект" className="lifeos-icon-button rounded-xl p-2.5"><Trash2 className="h-4 w-4" /></button>
           </div>
@@ -556,25 +587,25 @@ function ProjectDetail({
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 id="project-actions-title" className="text-lg font-bold">Движение проекта</h3>
-            <p className="mt-1 text-sm lifeos-muted">Выбери одно действие, которое приблизит к результату.</p>
+            <p className="mt-1 text-sm lifeos-muted">Шаги этого проекта остаются здесь и не дублируются в общем списке или Планере.</p>
           </div>
-          <button type="button" onClick={onAddAction} className="lifeos-secondary-button inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold"><Plus className="h-4 w-4" /> Добавить дело</button>
+          <button type="button" onClick={onAddAction} className="lifeos-secondary-button inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold"><Plus className="h-4 w-4" /> Добавить шаг</button>
         </div>
         {openActions.length ? (
           <div className="space-y-3">
-            {openActions.map((action) => <WorkActionRow key={action.id} action={action} project={project} linkedTask={getLinkedPlannerTask(action.id, plannerTasks)} onToggle={onToggleAction} onPlan={onPlanAction} onOpenPlanner={onOpenPlanner} onEdit={onEditAction} onDelete={onDeleteAction} onOpenProject={onOpenProject} />)}
+            {openActions.map((action) => <WorkActionRow key={action.id} action={action} project={project} onToggle={onToggleAction} onEdit={onEditAction} onDelete={onDeleteAction} />)}
           </div>
         ) : (
           <div className="lifeos-empty-panel lifeos-empty-panel--compact">
             <span className="lifeos-empty-icon"><CheckCircle2 className="h-5 w-5" /></span>
-            <h3>{actions.length ? 'Все дела по проекту завершены' : 'Первый шаг не обязан быть большим'}</h3>
+            <h3>{actions.length ? 'Все шаги проекта завершены' : 'Первый шаг не обязан быть большим'}</h3>
             <p>{actions.length ? 'Посмотри, действительно ли результат проекта уже достигнут. Если да, заверши проект; если нет, добавь следующий шаг.' : 'Разбей результат на одно конкретное действие, которое можно начать.'}</p>
-            <button type="button" onClick={onAddAction} className="lifeos-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus className="h-4 w-4" /> Добавить первое дело</button>
+            <button type="button" onClick={onAddAction} className="lifeos-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus className="h-4 w-4" /> Добавить первый шаг</button>
           </div>
         )}
         {doneActions.length > 0 && <div className="mt-5">
           <button type="button" onClick={() => setShowCompleted((open) => !open)} className="lifeos-completed-toggle inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold"><CheckCircle2 className="h-4 w-4" /> Завершено · {doneActions.length}<ChevronDown className={`h-4 w-4 transition ${showCompleted ? 'rotate-180' : ''}`} /></button>
-          {showCompleted && <div className="mt-3 space-y-2">{doneActions.map((action) => <WorkActionRow key={action.id} action={action} project={project} linkedTask={getLinkedPlannerTask(action.id, plannerTasks)} onToggle={onToggleAction} onPlan={onPlanAction} onOpenPlanner={onOpenPlanner} onEdit={onEditAction} onDelete={onDeleteAction} onOpenProject={onOpenProject} />)}</div>}
+          {showCompleted && <div className="mt-3 space-y-2">{doneActions.map((action) => <WorkActionRow key={action.id} action={action} project={project} onToggle={onToggleAction} onEdit={onEditAction} onDelete={onDeleteAction} />)}</div>}
         </div>}
       </section>
     </>
@@ -590,44 +621,39 @@ function WorkActionRow({
   onOpenPlanner,
   onEdit,
   onDelete,
-  onOpenProject,
 }: {
   action: WorkAction;
   project: WorkProject | null;
   linkedTask?: PlannerTask;
   onToggle: (action: WorkAction) => void;
-  onPlan: (action: WorkAction) => void;
-  onOpenPlanner: () => void;
+  onPlan?: (action: WorkAction) => void;
+  onOpenPlanner?: () => void;
   onEdit: (action: WorkAction) => void;
   onDelete: (action: WorkAction) => void;
-  onOpenProject: (project: WorkProject) => void;
 }) {
   return (
     <article id={`work-action-${action.id}`} className={`lifeos-action-row rounded-2xl border p-4 transition sm:px-5 ${action.done ? 'is-done' : ''}`}>
       <div className="flex items-start gap-3">
-        <button type="button" onClick={() => onToggle(action)} aria-label={action.done ? 'Вернуть дело в список' : 'Отметить дело готовым'} aria-pressed={action.done} className={`lifeos-check-button mt-0.5 h-6 w-6 shrink-0 rounded-full ${action.done ? 'is-checked' : ''}`}>
+        <button type="button" onClick={() => onToggle(action)} aria-label={action.done ? 'Вернуть шаг в список' : 'Отметить шаг выполненным'} aria-pressed={action.done} className={`lifeos-check-button mt-0.5 h-6 w-6 shrink-0 rounded-full ${action.done ? 'is-checked' : ''}`}>
           {action.done ? <Check className="h-3.5 w-3.5" /> : <Circle className="h-5 w-5" />}
         </button>
         <div className="min-w-0 flex-1">
           <h4 className={`text-sm font-semibold leading-relaxed sm:text-[15px] ${action.done ? 'line-through opacity-70' : ''}`}>{action.title}</h4>
           {action.notes && <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed lifeos-muted">{action.notes}</p>}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {project && <button type="button" onClick={() => onOpenProject(project)} className="lifeos-context-pill"><FolderKanban className="h-3.5 w-3.5" />{project.title}</button>}
-            {linkedTask && <span className="lifeos-context-pill"><CalendarDays className="h-3.5 w-3.5" />В Планере · {dateLabel(linkedTask.dateKey, linkedTask.time)}</span>}
-          </div>
+          {!project && linkedTask && <div className="mt-2.5 flex flex-wrap items-center gap-2"><span className="lifeos-context-pill"><CalendarDays className="h-3.5 w-3.5" />В Планере · {dateLabel(linkedTask.dateKey, linkedTask.time)}</span></div>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {!action.done && (linkedTask
+          {!project && !action.done && (linkedTask && onOpenPlanner
             ? <button type="button" onClick={onOpenPlanner} className="lifeos-quiet-button hidden items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold sm:inline-flex"><CalendarDays className="h-3.5 w-3.5" /> В плане</button>
-            : <button type="button" onClick={() => onPlan(action)} className="lifeos-action-plan-button hidden items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold sm:inline-flex"><CalendarDays className="h-3.5 w-3.5" /> В Планер</button>)}
+            : onPlan && <button type="button" onClick={() => onPlan(action)} className="lifeos-action-plan-button hidden items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold sm:inline-flex"><CalendarDays className="h-3.5 w-3.5" /> В Планер</button>)}
           <button type="button" onClick={() => onEdit(action)} aria-label="Изменить дело" title="Изменить дело" className="lifeos-icon-button rounded-lg p-2"><Pencil className="h-4 w-4" /></button>
           <button type="button" onClick={() => onDelete(action)} aria-label="Удалить дело" title="Удалить дело" className="lifeos-icon-button lifeos-delete-button rounded-lg p-2"><Trash2 className="h-4 w-4" /></button>
         </div>
       </div>
-      {!action.done && <div className="mt-3 flex sm:hidden">
-        {linkedTask
+      {!project && !action.done && <div className="mt-3 flex sm:hidden">
+        {linkedTask && onOpenPlanner
           ? <button type="button" onClick={onOpenPlanner} className="lifeos-quiet-button inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold"><CalendarDays className="h-3.5 w-3.5" /> В плане · {dateLabel(linkedTask.dateKey, linkedTask.time)}</button>
-          : <button type="button" onClick={() => onPlan(action)} className="lifeos-action-plan-button inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold"><CalendarDays className="h-3.5 w-3.5" /> Добавить в Планер</button>}
+          : onPlan && <button type="button" onClick={() => onPlan(action)} className="lifeos-action-plan-button inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold"><CalendarDays className="h-3.5 w-3.5" /> Добавить в Планер</button>}
       </div>}
     </article>
   );
@@ -696,13 +722,15 @@ function ActionEditor({
   onSubmit: (event: React.FormEvent) => void;
 }) {
   return (
-    <Modal title={editing ? 'Изменить дело' : 'Добавить дело'} onClose={onClose}>
+    <Modal title={editing ? (projectId ? 'Изменить шаг проекта' : 'Изменить дело') : (projectId ? 'Добавить шаг в проект' : 'Добавить дело')} onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4">
         <label className="lifeos-form-field"><span>Что нужно сделать? <em>обязательно</em></span><input autoFocus required maxLength={160} value={title} onChange={(event) => onTitle(event.target.value)} placeholder="Начни с глагола: позвонить, написать, проверить…" /></label>
         <label className="lifeos-form-field"><span>Контекст <em>необязательно</em></span><textarea rows={3} maxLength={1500} value={notes} onChange={(event) => onNotes(event.target.value)} placeholder="Что важно помнить, когда вернёшься к этому делу?" /></label>
-        <label className="lifeos-form-field"><span>Проект</span><select value={projectId} onChange={(event) => onProjectId(event.target.value)}><option value="">Без проекта</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
-        <div className="lifeos-form-hint"><CalendarDays className="h-4 w-4 shrink-0" />Без срока — это нормально. Когда будешь готов, добавь дело в Планер, чтобы выбрать день.</div>
-        <div className="flex justify-end gap-2 border-t pt-4 lifeos-form-divider"><button type="button" onClick={onClose} className="lifeos-quiet-button rounded-xl px-4 py-2.5 text-sm font-semibold">Отмена</button><button type="submit" disabled={!title.trim()} className="lifeos-primary rounded-xl px-4 py-2.5 text-sm font-bold">{editing ? 'Сохранить' : 'Сохранить дело'}</button></div>
+        <label className="lifeos-form-field"><span>Проект <em>необязательно</em></span><select value={projectId} onChange={(event) => onProjectId(event.target.value)}><option value="">Без проекта</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+        {projectId
+          ? <div className="lifeos-form-hint"><FolderKanban className="h-4 w-4 shrink-0" />Шаг сохранится только внутри выбранного проекта — без отдельной копии в «Делах» или Планере.</div>
+          : <div className="lifeos-form-hint"><CalendarDays className="h-4 w-4 shrink-0" />Без срока — это нормально. Когда будешь готов, добавь самостоятельное дело в Планер.</div>}
+        <div className="flex justify-end gap-2 border-t pt-4 lifeos-form-divider"><button type="button" onClick={onClose} className="lifeos-quiet-button rounded-xl px-4 py-2.5 text-sm font-semibold">Отмена</button><button type="submit" disabled={!title.trim()} className="lifeos-primary rounded-xl px-4 py-2.5 text-sm font-bold">{editing ? 'Сохранить' : projectId ? 'Добавить шаг' : 'Сохранить дело'}</button></div>
       </form>
     </Modal>
   );

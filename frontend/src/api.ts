@@ -31,11 +31,14 @@ async function checkMode(): Promise<boolean> {
     }
     const ctrl = new AbortController();
     const t = window.setTimeout(() => ctrl.abort(), 1200);
-    // Any HTTP response (even 401 when password protection is on) means the
-    // server is reachable — only a network/timeout failure means "offline".
-    await fetch('/api/auth/status', { signal: ctrl.signal });
-    window.clearTimeout(t);
-    serverAvailable = true;
+    try {
+      const response = await fetch('/api/auth/status', { signal: ctrl.signal });
+      // Keep 4xx (for example an auth challenge) as a reachable server;
+      // a 5xx response should leave the feature in offline mode.
+      serverAvailable = response.status < 500;
+    } finally {
+      window.clearTimeout(t);
+    }
   } catch {
     serverAvailable = false;
   }
@@ -418,48 +421,4 @@ export const api = {
     return offlineApi.sendAgentMessage(bookId, message, currentParagraph);
   },
 
-  // ---------- «Атлас» — общий агент (не привязан к книге) ----------
-
-  getAssistantSettings: async () => {
-    if (await checkMode()) {
-      return jsonReq<{ has_key: boolean; masked_key: string; base_url: string; model: string }>(
-        '/api/assistant/settings'
-      );
-    }
-    return { has_key: false, masked_key: '', base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' };
-  },
-
-  saveAssistantSettings: async (payload: { api_key: string; base_url: string; model: string }) => {
-    if (await checkMode()) {
-      return jsonReq<{ ok: boolean; has_key: boolean }>('/api/assistant/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-    }
-    throw new Error('Атлас доступен только когда запущен сервер приложения (start.sh / start.bat).');
-  },
-
-  getAssistantMessages: async (scope: string) => {
-    if (await checkMode()) {
-      return jsonReq<{ messages: { role: string; content: string }[] }>(
-        `/api/assistant/messages?scope=${encodeURIComponent(scope)}`
-      );
-    }
-    return { messages: [] };
-  },
-
-  sendAssistantMessage: async (scope: string, message: string) => {
-    if (await checkMode()) {
-      return jsonReq<{ reply: string }>(`/api/assistant/chat?scope=${encodeURIComponent(scope)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
-      });
-    }
-    return {
-      reply:
-        'Атлас доступен только когда приложение запущено через сервер (start.sh / start.bat), а не в офлайн-режиме.',
-    };
-  },
 };

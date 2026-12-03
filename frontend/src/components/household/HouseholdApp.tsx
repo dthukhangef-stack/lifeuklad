@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, CheckSquare, Home, Lightbulb, ShoppingCart } from 'lucide-react';
+import { CheckSquare, Home, Lightbulb, ShoppingCart } from 'lucide-react';
 import { householdApi } from '../../householdApi';
 import { HouseholdStats } from '../../householdTypes';
 import { ChoresView } from './ChoresView';
 import { RoomNotesView } from './RoomNotesView';
 import { ShoppingListView } from './ShoppingListView';
-import { AssistantDrawer } from '../AssistantDrawer';
 
 type Tab = 'chores' | 'notes' | 'shopping';
 
@@ -24,7 +23,6 @@ export function HouseholdApp({ onExit, notify, requestedNote, requestedChore, on
 }) {
   const [tab, setTab] = useState<Tab>('chores');
   const [stats, setStats] = useState<HouseholdStats | null>(null);
-  const [showAssistant, setShowAssistant] = useState(false);
 
   const loadStats = () => householdApi.getStats().then(setStats);
   useEffect(() => {
@@ -49,13 +47,6 @@ export function HouseholdApp({ onExit, notify, requestedNote, requestedChore, on
             {stats.shopping_pending > 0 && <span>{stats.shopping_pending} в списке покупок</span>}
           </div>
         )}
-        <button
-          onClick={() => setShowAssistant(true)}
-          title="Атлас — ИИ-агент раздела"
-          className={`lifeos-theme-action flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${stats ? '' : 'ml-auto'}`}
-        >
-          <Bot className="w-3.5 h-3.5" /> Атлас
-        </button>
       </header>
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
@@ -92,7 +83,6 @@ export function HouseholdApp({ onExit, notify, requestedNote, requestedChore, on
           {tab === 'shopping' && <ShoppingListView notify={notify} />}
         </main>
       </div>
-      {showAssistant && <AssistantDrawer scope="household" onClose={() => setShowAssistant(false)} />}
     </div>
   );
 }

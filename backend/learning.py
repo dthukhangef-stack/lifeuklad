@@ -130,6 +130,14 @@ class MarginNotePatch(BaseModel):
     note: Optional[str] = None
 
 
+class AudioTextPayload(BaseModel):
+    topic_id: str
+    title: str = ""
+    transcript: str = ""
+    comment: str = ""
+    entry_id: Optional[str] = None
+
+
 class RelationPayload(BaseModel):
     from_ref: str
     to_ref: str
@@ -612,6 +620,8 @@ async def create_audio_note(
     audio: UploadFile = File(...),
     entry_id: Optional[str] = Form(None),
     margin_note_id: Optional[str] = Form(None),
+    title: str = Form(""),
+    comment: str = Form(""),
 ) -> Dict[str, Any]:
     conn = get_conn()
     topic = conn.execute("SELECT id FROM learn_topics WHERE id = ?", (topic_id,)).fetchone()
@@ -643,9 +653,34 @@ async def create_audio_note(
     with conn:
         conn.execute(
             """INSERT INTO learn_audio_notes
-               (id, topic_id, entry_id, margin_note_id, audio_url, duration_sec, transcript, created_at)
-               VALUES (?,?,?,?,?,?,?,?)""",
-            (aid, topic_id, entry_id, margin_note_id, audio_url, round(duration_sec, 1), transcript, ts),
+               (id, topic_id, entry_id, margin_note_id, audio_url, duration_sec, title, transcript, comment, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (aid, topic_id, entry_id, margin_note_id, audio_url, round(duration_sec, 1), title.strip(), transcript, comment.strip(), ts),
+        )
+    row = conn.execute("SELECT * FROM learn_audio_notes WHERE id = ?", (aid,)).fetchone()
+    out = dict(row)
+    conn.close()
+    return out
+
+
+@router.post("/audio/text")
+def create_audio_text_note(payload: AudioTextPayload) -> Dict[str, Any]:
+    if not any((payload.title.strip(), payload.transcript.strip(), payload.comment.strip())):
+        raise HTTPException(400, "Добавьте название, расшифровку или комментарий")
+    conn = get_conn()
+    topic = conn.execute("SELECT id FROM learn_topics WHERE id = ?", (payload.topic_id,)).fetchone()
+    if not topic:
+        conn.close()
+        raise HTTPException(404, "Тема не найдена")
+
+    aid = new_id("laudio")
+    ts = now_iso()
+    with conn:
+        conn.execute(
+            """INSERT INTO learn_audio_notes
+               (id, topic_id, entry_id, margin_note_id, audio_url, duration_sec, title, transcript, comment, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (aid, payload.topic_id, payload.entry_id, None, "", 0, payload.title.strip(), payload.transcript.strip(), payload.comment.strip(), ts),
         )
     row = conn.execute("SELECT * FROM learn_audio_notes WHERE id = ?", (aid,)).fetchone()
     out = dict(row)

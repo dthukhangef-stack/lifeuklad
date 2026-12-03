@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  BookOpen, Bot, CalendarDays, Download, FileDown, FolderOutput, LayoutGrid, Network, PlusCircle, Search, Sparkles, Zap,
+  BookOpen, CalendarDays, Download, FileDown, FolderOutput, LayoutGrid, Network, PlusCircle, Search, Sparkles, Zap,
 } from 'lucide-react';
 import { bioApi } from '../../bioApi';
 import { BioEntity, BioEntry } from '../../bioTypes';
@@ -13,7 +13,6 @@ import { MindMapsView } from './MindMapsView';
 import { FactCardsView } from './FactCardsView';
 import { EntryModal } from './EntryModal';
 import { IntakeModal } from './IntakeModal';
-import { AssistantDrawer } from '../AssistantDrawer';
 
 type BioTab = 'dashboard' | 'knowledge' | 'entities' | 'diary' | 'graph' | 'mindmaps' | 'cards';
 
@@ -40,7 +39,6 @@ export function BiohackingApp({ onExit, notify, onOpenReader, requestedEntryId, 
   const [cardFilterEntity, setCardFilterEntity] = useState<string | null>(null);
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
-  const [showAssistant, setShowAssistant] = useState(false);
   const [prefillCard, setPrefillCard] = useState<{ front: string; back?: string; entry_id?: string } | null>(null);
   const [searchQ, setSearchQ] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -147,14 +145,6 @@ export function BiohackingApp({ onExit, notify, onOpenReader, requestedEntryId, 
           )}
         </div>
         <ExportMenu notify={notify} />
-        <button
-          onClick={() => setShowAssistant(true)}
-          title="Атлас — ИИ-агент раздела"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#07080b] hover:brightness-110 transition"
-          style={{ background: 'var(--brand-grad)' }}
-        >
-          <Bot className="w-3.5 h-3.5" /> Атлас
-        </button>
         <button
           onClick={() => setShowEntryModal(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#6fae8f] text-[#06110c] hover:brightness-110"
@@ -270,7 +260,6 @@ export function BiohackingApp({ onExit, notify, onOpenReader, requestedEntryId, 
           }}
         />
       )}
-      {showAssistant && <AssistantDrawer scope="biohacking" onClose={() => setShowAssistant(false)} />}
     </div>
   );
 }
