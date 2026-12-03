@@ -86,19 +86,24 @@ def main() -> int:
     _configure_console()
     root_dir = Path(__file__).resolve().parent
     os.chdir(root_dir)
-    port = 8000
-
-    # If another copy is already serving port 8000, the browser-wait thread below
-    # would mistake that old instance for this one and open its UI. Fail clearly
-    # instead of silently showing the previous version.
+    # Do not mistake an already-running older copy for this server. If the usual
+    # port is occupied, select the next free one so this version opens separately.
     import socket
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as port_probe:
-            port_probe.bind(("127.0.0.1", port))
-    except OSError:
-        print(f"[ОШИБКА] Порт {port} уже занят. Закройте окно предыдущего Уклада (Ctrl+C) и запустите снова.")
-        print("Если старое окно не найдено, перезапустите компьютер и повторите запуск.")
+    port = None
+    for candidate in range(8000, 8100):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as port_probe:
+                port_probe.bind(("127.0.0.1", candidate))
+            port = candidate
+            break
+        except OSError:
+            continue
+    if port is None:
+        print("[ОШИБКА] Не нашёл свободный порт в диапазоне 8000–8099.")
+        print("Закройте старые экземпляры Уклада или освободите один из портов и запустите снова.")
         return 1
+    if port != 8000:
+        print(f"[ИНФО] Порт 8000 занят прежним приложением; новая версия будет открыта на порту {port}.")
 
     if not (root_dir / "backend" / "main.py").exists():
         print("=" * 60)
