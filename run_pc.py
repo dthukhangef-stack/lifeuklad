@@ -86,6 +86,19 @@ def main() -> int:
     _configure_console()
     root_dir = Path(__file__).resolve().parent
     os.chdir(root_dir)
+    port = 8000
+
+    # If another copy is already serving port 8000, the browser-wait thread below
+    # would mistake that old instance for this one and open its UI. Fail clearly
+    # instead of silently showing the previous version.
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as port_probe:
+            port_probe.bind(("127.0.0.1", port))
+    except OSError:
+        print(f"[ОШИБКА] Порт {port} уже занят. Закройте окно предыдущего Уклада (Ctrl+C) и запустите снова.")
+        print("Если старое окно не найдено, перезапустите компьютер и повторите запуск.")
+        return 1
 
     if not (root_dir / "backend" / "main.py").exists():
         print("=" * 60)
@@ -169,7 +182,7 @@ def main() -> int:
                 check=False,
             )
 
-    url = "http://127.0.0.1:8000"
+    url = f"http://127.0.0.1:{port}"
 
     def _lan_ip() -> str:
         import socket
@@ -190,7 +203,7 @@ def main() -> int:
     print(f"  life/os запущен: {url}")
     print("  Все данные сохраняются на диске в папке data/")
     if lan_ip:
-        print(f"  С телефона в этой же Wi-Fi сети открой: http://{lan_ip}:8000")
+        print(f"  С телефона в этой же Wi-Fi сети открой: http://{lan_ip}:{port}")
     print("  Для доступа с телефона из ЛЮБОЙ сети (не только дома) и")
     print("  защиты от посторонних — см. раздел README про Tailscale и")
     print("  значок замка 'Доступ' на экране Уклад.")
@@ -214,10 +227,10 @@ def main() -> int:
         # Poll until the server actually accepts connections instead of guessing a
         # fixed delay — on Windows, first-run antivirus/Smart App Control scanning
         # of freshly unpacked files can make startup take much longer than a second.
-        ready = _wait_for_port("127.0.0.1", 8000, timeout_sec=45.0)
+        ready = _wait_for_port("127.0.0.1", port, timeout_sec=45.0)
         if not ready:
             print(
-                "[ВНИМАНИЕ] Сервер не ответил на http://127.0.0.1:8000 за 45 секунд. "
+                f"[ВНИМАНИЕ] Сервер не ответил на {url} за 45 секунд. "
                 "Посмотрите, нет ли ошибки выше в этом окне, и откройте страницу вручную, "
                 "когда сервер будет готов."
             )
@@ -238,7 +251,7 @@ def main() -> int:
             "--host",
             "0.0.0.0",
             "--port",
-            "8000",
+            str(port),
         ],
         cwd=str(root_dir),
         env=pip_env,
