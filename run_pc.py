@@ -187,7 +187,7 @@ def main() -> int:
                 check=False,
             )
 
-    url = f"http://127.0.0.1:{port}"
+    url = f"http://127.0.0.1:{port}/?lifeos_launch={time.time_ns()}"
 
     def _lan_ip() -> str:
         import socket
