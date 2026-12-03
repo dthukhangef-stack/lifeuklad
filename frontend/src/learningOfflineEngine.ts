@@ -339,10 +339,10 @@ export const learningOfflineApi = {
     if (params.topic_id) rows = rows.filter((a) => a.topic_id === params.topic_id);
     if (params.entry_id) rows = rows.filter((a) => a.entry_id === params.entry_id);
     rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
-    return { audio_notes: rows };
+    return { audio_notes: rows.map((audio) => ({ ...audio, title: audio.title || '', comment: audio.comment || '' })) };
   },
 
-  async createAudioNoteOffline(payload: { topic_id: string; entry_id?: string | null; transcript: string }) {
+  async createAudioNoteOffline(payload: { topic_id: string; entry_id?: string | null; title?: string; transcript: string; comment?: string; audioBlob?: Blob; duration_sec?: number }) {
     const st = await getState();
     const a: LearnAudioNote = {
       id: uid('laudio'),
@@ -350,8 +350,11 @@ export const learningOfflineApi = {
       entry_id: payload.entry_id || null,
       margin_note_id: null,
       audio_url: '',
-      duration_sec: 0,
-      transcript: payload.transcript,
+      audio_blob: payload.audioBlob,
+      duration_sec: Number.isFinite(payload.duration_sec) ? Math.max(0, Number(payload.duration_sec)) : 0,
+      title: payload.title?.trim() || '',
+      transcript: payload.transcript.trim(),
+      comment: payload.comment?.trim() || '',
       created_at: nowIso(),
     };
     st.audio_notes.push(a);

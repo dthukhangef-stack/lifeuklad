@@ -2,14 +2,14 @@ import React from 'react';
 import { ExternalLink, Sparkles } from 'lucide-react';
 
 export const GEMINI_FREE_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/';
-export const GEMINI_FREE_MODEL = 'gemini-3.8-flash';
+export const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
 
 export function GeminiFreePreset({ onApply }: { onApply: () => void }) {
   return (
     <section className="lifeos-gemini-help rounded-xl border p-3">
       <div className="lifeos-gemini-title flex items-center gap-1.5 text-xs font-bold">
         <Sparkles className="h-3.5 w-3.5 shrink-0" />
-        Gemini 3.8 Flash · Free tier
+        Gemini 4 Hydrogen · Free tier
       </div>
       <p className="lifeos-gemini-copy mt-1.5 text-[11px] leading-relaxed">
         Бесплатный доступ зависит от проекта и квот. Сначала проверьте, что проект в AI Studio помечен как Free; не подключайте billing и не покупайте кредиты. Запросы бесплатного тарифа могут использоваться Google для улучшения продуктов.

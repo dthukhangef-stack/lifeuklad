@@ -1,25 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpenText, Check, Lightbulb, ListTodo, X } from 'lucide-react';
+import { BookOpenText, BriefcaseBusiness, Check, Lightbulb, ListTodo, X } from 'lucide-react';
 import { bioApi } from '../bioApi';
 import { reflectionApi } from '../reflectionApi';
 import { addPlannerTask, localDayKey } from '../plannerStore';
-import { LifeOsSection } from './GlobalNav';
-
-type Destination = 'reflection' | 'knowledge' | 'planner';
+import { addWorkAction } from '../workStore';
+type Destination = 'reflection' | 'knowledge' | 'work' | 'planner';
 
 const DESTINATIONS: { id: Destination; label: string; hint: string; icon: typeof Lightbulb; tint: string }[] = [
-  { id: 'reflection', label: 'Мысль', hint: 'Идея, наблюдение или заметка', icon: Lightbulb, tint: 'text-violet-700 bg-violet-50 border-violet-200' },
-  { id: 'knowledge', label: 'Знание', hint: 'Материал для базы интересов', icon: BookOpenText, tint: 'text-teal-700 bg-teal-50 border-teal-200' },
-  { id: 'planner', label: 'Следующий шаг', hint: 'Небольшая задача на день', icon: ListTodo, tint: 'text-blue-700 bg-blue-50 border-blue-200' },
+  { id: 'reflection', label: 'Мысль', hint: 'Идея или наблюдение', icon: Lightbulb, tint: 'text-violet-700 bg-violet-50 border-violet-200' },
+  { id: 'knowledge', label: 'Знание', hint: 'Материал в базу знаний', icon: BookOpenText, tint: 'text-teal-700 bg-teal-50 border-teal-200' },
+  { id: 'work', label: 'Дело', hint: 'Действие или шаг проекта', icon: BriefcaseBusiness, tint: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  { id: 'planner', label: 'В Планер', hint: 'Шаг на конкретный день', icon: ListTodo, tint: 'text-blue-700 bg-blue-50 border-blue-200' },
 ];
 
 export function QuickCaptureModal({
   onClose,
-  onNavigate,
   notify,
 }: {
   onClose: () => void;
-  onNavigate: (section: LifeOsSection) => void;
   notify: (message: string) => void;
 }) {
   const [destination, setDestination] = useState<Destination>('reflection');
@@ -46,17 +44,18 @@ export function QuickCaptureModal({
         await reflectionApi.createEntry({ category: 'note', title: cleanTitle, content: content.trim() });
         notify('Мысль сохранена в рефлексии');
         onClose();
-        onNavigate('reflection');
       } else if (destination === 'knowledge') {
         await bioApi.createEntry({ type: 'note', title: cleanTitle, content: content.trim(), source_name: 'Быстрая запись', tags: [], entity_ids: [] });
-        notify('Знание добавлено в интересы');
+        notify('Знание добавлено в базу знаний');
         onClose();
-        onNavigate('bio');
+      } else if (destination === 'work') {
+        addWorkAction({ title: cleanTitle, notes: content.trim(), projectId: null });
+        notify('Дело сохранено в разделе «Работа»');
+        onClose();
       } else {
-        addPlannerTask({ title: cleanTitle, notes: content.trim(), dateKey: localDayKey(), area: 'focus', minutes: 15 });
-        notify('Следующий шаг добавлен в план');
+        addPlannerTask({ title: cleanTitle, notes: content.trim(), dateKey: localDayKey(), time: '', area: 'focus', minutes: null });
+        notify('Следующий шаг добавлен в план на сегодня');
         onClose();
-        onNavigate('planner');
       }
     } catch (error) {
       notify(error instanceof Error ? `Не удалось сохранить: ${error.message}` : 'Не удалось сохранить запись');
@@ -82,7 +81,7 @@ export function QuickCaptureModal({
         </div>
 
         <div className="p-5 sm:p-7 space-y-4">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {DESTINATIONS.map((item) => {
               const Icon = item.icon;
               const active = destination === item.id;

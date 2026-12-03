@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, GraduationCap, Network, Plus, Search } from 'lucide-react';
+import { GraduationCap, Network, Plus, Search } from 'lucide-react';
 import { learningApi } from '../../learningApi';
 import { LearnStats, LearnTopic, LearnTopicStatus, TOPIC_STATUS_COLORS, TOPIC_STATUS_LABELS } from '../../learningTypes';
 import { TopicModal } from './TopicModal';
 import { TopicDetailView } from './TopicDetailView';
 import { LearnGraphView } from './LearnGraphView';
-import { AssistantDrawer } from '../AssistantDrawer';
 
 type Tab = 'topics' | 'graph';
 
@@ -22,7 +21,6 @@ export function LearningApp({ onExit, notify, requestedEntry, onEntryRequestCons
   const [q, setQ] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
-  const [showAssistant, setShowAssistant] = useState(false);
 
   const load = () => {
     learningApi.listTopics({ status: statusFilter || undefined, q: q || undefined }).then((r) => setTopics(r.topics));
@@ -94,14 +92,6 @@ export function LearningApp({ onExit, notify, requestedEntry, onEntryRequestCons
             />
           </div>
         )}
-        <button
-          onClick={() => setShowAssistant(true)}
-          title="Атлас — ИИ-агент раздела"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#07080b] hover:brightness-110 transition"
-          style={{ background: 'var(--brand-grad)' }}
-        >
-          <Bot className="w-3.5 h-3.5" /> Атлас
-        </button>
         <button onClick={() => setShowModal(true)} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#9ad1c9] text-[#06110c] hover:brightness-110 ${tab === 'topics' ? '' : 'ml-auto'}`}>
           <Plus className="w-3.5 h-3.5" /> Новая тема
         </button>
@@ -181,7 +171,6 @@ export function LearningApp({ onExit, notify, requestedEntry, onEntryRequestCons
       </main>
 
       {showModal && <TopicModal onClose={() => setShowModal(false)} onSave={createTopic} />}
-      {showAssistant && <AssistantDrawer scope="learning" onClose={() => setShowAssistant(false)} />}
     </div>
   );
 }

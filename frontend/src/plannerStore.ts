@@ -1,8 +1,9 @@
-import { makeReaderRef } from './crossLinks';
+import { getLinkedWorkActionId, makeReaderRef } from './crossLinks';
 
 export type TaskArea = 'focus' | 'life' | 'home' | 'learning' | 'reading';
 export type TaskEnergy = 'light' | 'steady' | 'deep';
 export type ReminderChannel = 'none' | 'device' | 'telegram' | 'both';
+export type PlannerView = 'today' | 'upcoming' | 'overdue' | 'done' | 'doneToday';
 
 export interface PlannerTask {
   id: string;
@@ -22,6 +23,7 @@ export interface PlannerTask {
   rewarded: boolean;
   sourceRef: string;
   sourceLabel: string;
+  workActionId: string;
   createdAt: string;
 }
 
@@ -30,12 +32,13 @@ export interface PlannerState {
   points: number;
   focusSessions: number;
   focusUntil: number | null;
+  focusRemainingMs: number | null;
   focusTaskId: string | null;
 }
 
 export type PlannerTaskPatch = Partial<Pick<PlannerTask,
   'title' | 'notes' | 'dateKey' | 'time' | 'area' | 'minutes' | 'durationUnknown' | 'important' | 'energy' |
-  'reminderMinutes' | 'reminderChannel' | 'sourceRef' | 'sourceLabel'
+  'reminderMinutes' | 'reminderChannel' | 'sourceRef' | 'sourceLabel' | 'workActionId'
 >>;
 
 export type NewPlannerTask = Partial<Omit<PlannerTask, 'id' | 'title' | 'done' | 'doneAt' | 'rewarded' | 'createdAt'>> & {
@@ -44,6 +47,7 @@ export type NewPlannerTask = Partial<Omit<PlannerTask, 'id' | 'title' | 'done' |
 
 const STORAGE_KEY = 'lifeos-planner-v1';
 const CHANGE_EVENT = 'lifeos:planner-changed';
+export const PLANNER_TASK_OPEN_EVENT = 'lifeos:planner-open-task';
 const REMINDER_CHANNELS: ReminderChannel[] = ['none', 'device', 'telegram', 'both'];
 
 export function localDayKey(date = new Date()): string {
@@ -69,7 +73,7 @@ function uid(): string {
 }
 
 function emptyState(): PlannerState {
-  return { tasks: [], points: 0, focusSessions: 0, focusUntil: null, focusTaskId: null };
+  return { tasks: [], points: 0, focusSessions: 0, focusUntil: null, focusRemainingMs: null, focusTaskId: null };
 }
 
 export function loadPlannerState(): PlannerState {
@@ -99,11 +103,15 @@ export function loadPlannerState(): PlannerState {
         rewarded: !!task.rewarded,
         sourceRef: String(task.sourceRef || ''),
         sourceLabel: String(task.sourceLabel || ''),
+        workActionId: getLinkedWorkActionId(task) || '',
         createdAt: String(task.createdAt || new Date().toISOString()),
       })),
       points: Number(parsed.points || 0),
       focusSessions: Number(parsed.focusSessions || 0),
       focusUntil: typeof parsed.focusUntil === 'number' ? parsed.focusUntil : null,
+      focusRemainingMs: typeof parsed.focusRemainingMs === 'number' && Number.isFinite(parsed.focusRemainingMs)
+        ? Math.max(0, parsed.focusRemainingMs)
+        : null,
       focusTaskId: typeof parsed.focusTaskId === 'string' ? parsed.focusTaskId : null,
     };
   } catch {
@@ -152,6 +160,7 @@ export function seedPlannerDemoTasks(): void {
       rewarded: false,
       sourceRef: readingSourceRef,
       sourceLabel: 'Читать · Атомные привычки, сохранённое место',
+      workActionId: '',
       createdAt,
     },
     {
@@ -172,6 +181,7 @@ export function seedPlannerDemoTasks(): void {
       rewarded: false,
       sourceRef: readingSourceRef,
       sourceLabel: 'Книга · Атомные привычки',
+      workActionId: '',
       createdAt,
     },
   ];
@@ -188,7 +198,15 @@ export function subscribePlanner(listener: () => void): () => void {
   };
 }
 
-export function addPlannerTask(input: NewPlannerTask): PlannerTask {
+export function requestPlannerTaskOpen(taskId: string): void {
+  if (typeof window === 'undefined' || !taskId) return;
+  window.dispatchEvent(new CustomEvent(PLANNER_TASK_OPEN_EVENT, { detail: { taskId } }));
+}
+
+export function addPlannerTask(
+  input: NewPlannerTask,
+  options: { openInPlanner?: boolean } = {},
+): PlannerTask {
   const state = loadPlannerState();
   const task: PlannerTask = {
     id: uid(),
@@ -208,9 +226,11 @@ export function addPlannerTask(input: NewPlannerTask): PlannerTask {
     rewarded: false,
     sourceRef: input.sourceRef || '',
     sourceLabel: input.sourceLabel || '',
+    workActionId: getLinkedWorkActionId({ workActionId: input.workActionId, sourceRef: input.sourceRef }) || '',
     createdAt: new Date().toISOString(),
   };
   persist({ ...state, tasks: [task, ...state.tasks] });
+  if (options.openInPlanner !== false) requestPlannerTaskOpen(task.id);
   return task;
 }
 
@@ -271,7 +291,33 @@ export function startFocusSession(taskId: string | null, minutes: number): Plann
   const next = {
     ...state,
     focusUntil: Date.now() + Math.max(1, Math.min(240, minutes)) * 60_000,
+    focusRemainingMs: null,
     focusTaskId: taskId,
+  };
+  persist(next);
+  return next;
+}
+
+export function pauseFocusSession(): PlannerState {
+  const state = loadPlannerState();
+  if (!state.focusUntil) return state;
+  const next = {
+    ...state,
+    focusUntil: null,
+    focusRemainingMs: Math.max(0, state.focusUntil - Date.now()),
+  };
+  persist(next);
+  return next;
+}
+
+export function resumeFocusSession(): PlannerState {
+  const state = loadPlannerState();
+  if (state.focusRemainingMs === null) return state;
+  if (state.focusRemainingMs <= 0) return finishFocusSession();
+  const next = {
+    ...state,
+    focusUntil: Date.now() + state.focusRemainingMs,
+    focusRemainingMs: null,
   };
   persist(next);
   return next;
@@ -279,19 +325,20 @@ export function startFocusSession(taskId: string | null, minutes: number): Plann
 
 export function stopFocusSession(): PlannerState {
   const state = loadPlannerState();
-  const next = { ...state, focusUntil: null, focusTaskId: null };
+  const next = { ...state, focusUntil: null, focusRemainingMs: null, focusTaskId: null };
   persist(next);
   return next;
 }
 
 export function finishFocusSession(): PlannerState {
   const state = loadPlannerState();
-  if (!state.focusUntil) return state;
+  if (!state.focusUntil && state.focusRemainingMs === null) return state;
   const next = {
     ...state,
     points: state.points + 10,
     focusSessions: state.focusSessions + 1,
     focusUntil: null,
+    focusRemainingMs: null,
     focusTaskId: null,
   };
   persist(next);

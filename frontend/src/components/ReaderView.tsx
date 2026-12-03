@@ -11,7 +11,8 @@ import {
   Download,
   Headphones,
   Layers,
-  List,
+  PanelLeftClose,
+  PanelLeftOpen,
   ListTodo,
   Maximize,
   Mic,
@@ -151,7 +152,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const [voices, setVoices] = useState<VoiceOption[]>([]);
 
   // UI panels state
-  const [leftOpen, setLeftOpen] = useState(() => window.innerWidth >= 960);
+  const [leftOpen, setLeftOpen] = useState(false);
   const [leftTab, setLeftTab] = useState<LeftTab>('toc');
   const [showCardsScreen, setShowCardsScreen] = useState(false);
   const [expandedChapterSubs, setExpandedChapterSubs] = useState<Record<string, boolean>>({});
@@ -197,8 +198,9 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
   // Pixel canvas measurement state (for exact zero-scroll Apple Books column pagination!)
   const canvasRef = useRef<HTMLElement | null>(null);
+  const leftSidebarRef = useRef<HTMLElement | null>(null);
   const [canvasDims, setCanvasDims] = useState<{ width: number; height: number }>(() => ({
-    width: Math.max(320, window.innerWidth - (window.innerWidth >= 960 ? 325 : 24)),
+    width: Math.max(320, window.innerWidth - (window.innerWidth >= 960 ? 72 : 24)),
     height: Math.max(320, window.innerHeight - 115),
   }));
 
@@ -269,8 +271,10 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const [preparingChapter, setPreparingChapter] = useState(false);
 
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const speechUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const ttsWordsRef = useRef<TTSWord[]>([]);
   const ttsRafRef = useRef<number | null>(null);
+  const ttsEndWatchdogRef = useRef<number | null>(null);
   const ttsSessionRef = useRef(0);
   const prefetchCacheRef = useRef<Map<string, Promise<any>>>(new Map());
 
@@ -280,6 +284,13 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    const sidebar = leftSidebarRef.current;
+    if (!sidebar) return;
+    if (leftOpen) sidebar.removeAttribute('inert');
+    else sidebar.setAttribute('inert', '');
+  }, [leftOpen]);
 
   // Exact pixel ResizeObserver on reading canvas (<main>)
   useEffect(() => {
@@ -399,17 +410,21 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
   // Compute exact pixel column dimensions inside <main>
   const layoutMetrics = useMemo(() => {
-    const padX = canvasDims.width < 640 ? 22 : canvasDims.width < 1024 ? 44 : 60;
-    const padY = canvasDims.height < 640 ? 18 : 32;
+    const padX = canvasDims.width < 640 ? 14 : canvasDims.width < 1024 ? 28 : 44;
+    const padY = canvasDims.height < 640 ? 12 : 24;
+    const pagePadX = canvasDims.width < 640 ? 20 : canvasDims.width < 1024 ? 34 : 48;
+    const pagePadY = canvasDims.height < 640 ? 18 : 30;
     const colGap = effectiveCols === 2 ? (canvasDims.width >= 1280 ? 60 : 44) : 0;
     const maxSpreadW = effectiveCols === 2 ? 1240 : 680;
-    const usableW = Math.max(220, Math.min(maxSpreadW, canvasDims.width - padX * 2));
+    const paperW = Math.max(220, Math.min(maxSpreadW, canvasDims.width - padX * 2));
+    const paperH = Math.max(200, Math.floor(canvasDims.height - padY * 2 - 4));
+    const usableW = Math.max(160, paperW - pagePadX * 2 - 2);
     const colWidth =
       effectiveCols === 2 ? Math.floor((usableW - colGap) / 2) : Math.floor(usableW);
     // 4px descender safety margin guarantees zero vertical clipping inside overflow-hidden!
-    const colHeight = Math.max(160, Math.floor(canvasDims.height - padY * 2 - 4));
+    const colHeight = Math.max(140, paperH - pagePadY * 2 - 2);
     const blockGap = Math.round(appearance.fontSize * 0.78);
-    return { padX, padY, colGap, usableW, colWidth, colHeight, blockGap };
+    return { padX, padY, pagePadX, pagePadY, paperW, paperH, colGap, usableW, colWidth, colHeight, blockGap };
   }, [canvasDims.width, canvasDims.height, effectiveCols, appearance.fontSize]);
 
   // Exact Pixel Multi-Column Paginator (splits long paragraphs across columns & pages!)
@@ -701,11 +716,14 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const stopTTS = useCallback(() => {
     ttsSessionRef.current += 1;
     if (ttsRafRef.current) cancelAnimationFrame(ttsRafRef.current);
+    if (ttsEndWatchdogRef.current) window.clearTimeout(ttsEndWatchdogRef.current);
+    ttsEndWatchdogRef.current = null;
     if (ttsAudioRef.current) {
       ttsAudioRef.current.pause();
       ttsAudioRef.current.onended = null;
       ttsAudioRef.current = null;
     }
+    speechUtteranceRef.current = null;
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -715,21 +733,39 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   }, []);
 
   const playParagraphTTS = useCallback(
-    async (targetParaIdx: number) => {
-      if (targetParaIdx < 0 || targetParaIdx >= paragraphs.length) {
+    async (requestedParaIdx: number) => {
+      let targetParaIdx = requestedParaIdx;
+      if (targetParaIdx < 0) {
+        stopTTS();
+        return;
+      }
+      while (
+        targetParaIdx < paragraphs.length &&
+        !/[a-zа-яё0-9]/i.test(paragraphs[targetParaIdx]?.text.replace(/\[\d+(?:\.\d+)?\]/g, ' ') || '')
+      ) {
+        targetParaIdx += 1;
+      }
+      if (targetParaIdx >= paragraphs.length) {
         stopTTS();
         return;
       }
 
       const session = ++ttsSessionRef.current;
       if (ttsRafRef.current) cancelAnimationFrame(ttsRafRef.current);
+      if (ttsEndWatchdogRef.current) window.clearTimeout(ttsEndWatchdogRef.current);
+      ttsEndWatchdogRef.current = null;
       if (ttsAudioRef.current) {
         ttsAudioRef.current.pause();
         ttsAudioRef.current.onended = null;
+        ttsAudioRef.current = null;
       }
+      speechUtteranceRef.current = null;
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
+      ttsWordsRef.current = [];
+      setActiveWord(null);
+      setTtsLoading(false);
 
       const para = paragraphs[targetParaIdx];
       setTtsParaIndex(targetParaIdx);
@@ -743,6 +779,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         setTtsLoading(false);
         const cleanSpeak = para.text.replace(/\[\d+(?:\.\d+)?\]/g, ' ');
         const utter = new SpeechSynthesisUtterance(cleanSpeak);
+        speechUtteranceRef.current = utter;
         utter.lang = ttsVoice.includes('en-') ? 'en-US' : 'ru-RU';
         utter.rate = ttsSpeed;
 
@@ -769,11 +806,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
         let gotNativeBoundary = false;
         let startedAt = performance.now();
+        let pauseStartedAt = 0;
+        let pausedMs = 0;
+        let browserSpeechStarted = false;
+        let browserSpeechQuietSince: number | null = null;
 
         const tickFallback = () => {
           if (ttsSessionRef.current !== session) return;
           if (!gotNativeBoundary && wordTokens.length > 0) {
-            const elapsedSec = (performance.now() - startedAt) / 1000;
+            const clockNow = pauseStartedAt || performance.now();
+            const elapsedSec = Math.max(0, (clockNow - startedAt - pausedMs) / 1000);
             const tok =
               wordTokens.find((wt) => elapsedSec >= wt.tStart && elapsedSec <= wt.tEnd + 0.08) ||
               wordTokens.filter((wt) => wt.tStart <= elapsedSec).pop();
@@ -788,11 +830,30 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               );
             }
           }
-          ttsRafRef.current = requestAnimationFrame(tickFallback);
+          if (!pauseStartedAt) ttsRafRef.current = requestAnimationFrame(tickFallback);
         };
 
         utter.onstart = () => {
           startedAt = performance.now();
+          pauseStartedAt = 0;
+          pausedMs = 0;
+          browserSpeechStarted = true;
+          browserSpeechQuietSince = null;
+          ttsRafRef.current = requestAnimationFrame(tickFallback);
+        };
+        utter.onpause = () => {
+          pauseStartedAt = performance.now();
+          browserSpeechQuietSince = null;
+          if (ttsRafRef.current) cancelAnimationFrame(ttsRafRef.current);
+        };
+        utter.onresume = () => {
+          if (pauseStartedAt) {
+            pausedMs += performance.now() - pauseStartedAt;
+            pauseStartedAt = 0;
+          }
+          browserSpeechStarted = true;
+          browserSpeechQuietSince = null;
+          if (ttsRafRef.current) cancelAnimationFrame(ttsRafRef.current);
           ttsRafRef.current = requestAnimationFrame(tickFallback);
         };
 
@@ -811,19 +872,48 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             });
           }
         };
-        utter.onend = () => {
+        const completeBrowserUtterance = () => {
           if (ttsSessionRef.current !== session) return;
+          if (ttsEndWatchdogRef.current) window.clearTimeout(ttsEndWatchdogRef.current);
+          ttsEndWatchdogRef.current = null;
+          if (speechUtteranceRef.current === utter) speechUtteranceRef.current = null;
           if (ttsRafRef.current) cancelAnimationFrame(ttsRafRef.current);
           setActiveWord(null);
-          playParagraphTTS(targetParaIdx + 1);
+          if (targetParaIdx + 1 < paragraphs.length) playParagraphTTS(targetParaIdx + 1);
+          else stopTTS();
         };
+        const checkBrowserSpeechEnd = () => {
+          if (ttsSessionRef.current !== session) return;
+          const synthesis = window.speechSynthesis;
+          if (synthesis.paused) {
+            browserSpeechQuietSince = null;
+          } else if (synthesis.speaking || synthesis.pending) {
+            browserSpeechStarted = true;
+            browserSpeechQuietSince = null;
+          } else if (browserSpeechStarted) {
+            if (browserSpeechQuietSince === null) browserSpeechQuietSince = performance.now();
+            else if (performance.now() - browserSpeechQuietSince >= 1200) {
+              // Some browser speech engines drop `end`; advance only after synthesis has gone quiet.
+              completeBrowserUtterance();
+              return;
+            }
+          }
+          ttsEndWatchdogRef.current = window.setTimeout(checkBrowserSpeechEnd, 350);
+        };
+
+        utter.onend = completeBrowserUtterance;
         utter.onerror = () => {
           if (ttsSessionRef.current !== session) return;
+          if (ttsEndWatchdogRef.current) window.clearTimeout(ttsEndWatchdogRef.current);
+          ttsEndWatchdogRef.current = null;
+          if (speechUtteranceRef.current === utter) speechUtteranceRef.current = null;
           if (ttsRafRef.current) cancelAnimationFrame(ttsRafRef.current);
           setTtsPlaying(false);
+          setTtsLoading(false);
           setActiveWord(null);
         };
         window.speechSynthesis.speak(utter);
+        checkBrowserSpeechEnd();
         return;
       }
 
@@ -878,26 +968,34 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         };
 
         audio.onplay = () => {
+          if (ttsSessionRef.current !== session || ttsAudioRef.current !== audio) return;
           setTtsLoading(false);
           ttsRafRef.current = requestAnimationFrame(syncHighlight);
         };
 
         audio.onended = () => {
           if (ttsSessionRef.current !== session) return;
+          if (ttsAudioRef.current === audio) ttsAudioRef.current = null;
           setActiveWord(null);
           setChapterCacheStat((st) => ({
             ...st,
             ready: Math.min(st.total, st.ready + (res.cached ? 0 : 1)),
           }));
-          playParagraphTTS(targetParaIdx + 1);
+          if (targetParaIdx + 1 < paragraphs.length) playParagraphTTS(targetParaIdx + 1);
+          else stopTTS();
         };
 
         await audio.play();
       } catch (err: any) {
         if (ttsSessionRef.current === session) {
+          if (ttsAudioRef.current) {
+            ttsAudioRef.current.pause();
+            ttsAudioRef.current.onended = null;
+            ttsAudioRef.current = null;
+          }
           setTtsLoading(false);
           setTtsPlaying(false);
-          notify(`Озвучка: ${err.message}`);
+          notify(`Озвучка: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
     },
@@ -924,17 +1022,34 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     if (ttsPlaying) {
       if (ttsAudioRef.current) {
         ttsAudioRef.current.pause();
-      }
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+      } else if (speechUtteranceRef.current && 'speechSynthesis' in window) {
+        window.speechSynthesis.pause();
+      } else {
+        // Cancel a pending Edge TTS fetch. A stale response must not restart playback later.
+        stopTTS();
+        return;
       }
       if (ttsRafRef.current) cancelAnimationFrame(ttsRafRef.current);
       setTtsPlaying(false);
-    } else {
-      const startFrom = ttsParaIndex ?? currentSpread?.startPara ?? 0;
-      playParagraphTTS(startFrom);
+      return;
     }
-  }, [ttsPlaying, ttsParaIndex, currentSpread, playParagraphTTS]);
+
+    if (ttsAudioRef.current) {
+      void ttsAudioRef.current.play().then(() => setTtsPlaying(true)).catch((error) => {
+        setTtsPlaying(false);
+        notify(`Озвучка: ${error instanceof Error ? error.message : 'не удалось продолжить воспроизведение'}`);
+      });
+      return;
+    }
+    if (speechUtteranceRef.current && 'speechSynthesis' in window) {
+      window.speechSynthesis.resume();
+      setTtsPlaying(true);
+      return;
+    }
+
+    const startFrom = ttsParaIndex ?? currentSpread?.startPara ?? 0;
+    playParagraphTTS(startFrom);
+  }, [ttsPlaying, ttsParaIndex, currentSpread, playParagraphTTS, stopTTS, notify]);
 
   const handlePrepareChapter = async () => {
     const ch = activeChapterInfo.activeCh;
@@ -1320,7 +1435,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 paraIndex: para_index,
               });
             }}
-            className="inline-block text-[0.73em] -translate-y-[0.25em] leading-none px-1 py-0.5 mx-[1px] rounded bg-[#9ec0db]/18 hover:bg-[#9ec0db]/35 text-[#9ec0db] font-sans font-semibold cursor-pointer transition select-text"
+            className="reader-footnote-marker inline-block text-[0.73em] -translate-y-[0.25em] leading-none px-1 py-0.5 mx-[1px] rounded bg-[#9ec0db]/18 hover:bg-[#9ec0db]/35 text-[#9ec0db] font-sans font-semibold cursor-pointer transition select-text"
           >
             {piece}
           </span>
@@ -1501,15 +1616,19 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           </button>
 
           <button
-            onClick={() => setLeftOpen(!leftOpen)}
-            title="Боковая панель (Оглавление, Выделения, Размышления)"
-            className={`p-1.5 rounded-lg border transition ${
+            type="button"
+            onClick={() => setLeftOpen((open) => !open)}
+            aria-expanded={leftOpen}
+            aria-controls="reader-book-sidebar"
+            title={leftOpen ? 'Скрыть панель книги' : 'Показать оглавление и заметки'}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2 py-1.5 transition ${
               leftOpen
                 ? 'bg-[#202733] border-white/15 text-white'
-                : 'bg-[#191e27] border-white/[0.08] text-[#9aa3b2] hover:text-white'
+                : 'bg-[#191e27] border-white/[0.08] text-[#cfd6e2] hover:text-white'
             }`}
           >
-            <List className="w-4 h-4" />
+            {leftOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+            <span className="hidden sm:inline text-[11px] font-medium">{leftOpen ? 'Скрыть панель' : 'Оглавление'}</span>
           </button>
 
           <button
@@ -2158,15 +2277,22 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       ) : (
         <div className="flex-1 flex min-h-0 overflow-hidden relative">
           {leftOpen && isMobileViewport && (
-            <div
+            <button
+              type="button"
+              aria-label="Закрыть панель книги"
               onClick={() => setLeftOpen(false)}
-              className="fixed inset-0 bg-black/60 z-20 lg:hidden"
+              className="reader-left-overlay"
             />
           )}
 
-          {/* Collapsible Left Sidebar */}
-          {leftOpen && (
-            <aside className="fixed lg:static inset-y-0 left-0 w-[285px] sm:w-[295px] shrink-0 bg-[#13171e] border-r border-white/[0.07] flex flex-col min-h-0 z-30 shadow-2xl lg:shadow-none">
+          {/* Collapsible book panel: hidden on entry; its width animates instead of jumping. */}
+          <aside
+            id="reader-book-sidebar"
+            ref={leftSidebarRef}
+            aria-hidden={!leftOpen}
+            className={`reader-left-sidebar ${isMobileViewport ? 'is-mobile' : ''} ${leftOpen ? 'is-open' : 'is-closed'}`}
+          >
+            <div className="reader-left-sidebar-content">
               <div className="p-2.5 border-b border-white/[0.06] flex items-center gap-1">
                 {[
                   { id: 'highlights', label: 'Выделения' },
@@ -2664,8 +2790,8 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                   })}
                 </div>
               )}
-            </aside>
-          )}
+            </div>
+          </aside>
 
           {/* Pixel-Exact Zero-Scroll Book Reading Sheet (Apple Books / Readium column layout!) */}
           <main
@@ -2721,14 +2847,22 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             {currentSpread && (
               <div
                 style={{
-                  width: `${layoutMetrics.usableW}px`,
-                  height: `${layoutMetrics.colHeight}px`,
-                  columnGap: `${layoutMetrics.colGap}px`,
-                  fontSize: `${appearance.fontSize}px`,
-                  lineHeight: appearance.lineHeight,
+                  width: `${layoutMetrics.paperW}px`,
+                  height: `${layoutMetrics.paperH}px`,
+                  padding: `${layoutMetrics.pagePadY}px ${layoutMetrics.pagePadX}px`,
                 }}
-                className="flex items-start justify-between overflow-hidden"
+                className="reader-paper shrink-0"
               >
+                <div
+                  style={{
+                    width: `${layoutMetrics.usableW}px`,
+                    height: `${layoutMetrics.colHeight}px`,
+                    columnGap: `${layoutMetrics.colGap}px`,
+                    fontSize: `${appearance.fontSize}px`,
+                    lineHeight: appearance.lineHeight,
+                  }}
+                  className="flex items-start justify-between overflow-hidden"
+                >
                 {[currentSpread.col1, ...(effectiveCols === 2 ? [currentSpread.col2] : [])].map(
                   (colSlices, cIdx) => (
                     <div
@@ -2873,7 +3007,8 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                       })}
                     </div>
                   )
-                )}
+                  )}
+                </div>
               </div>
             )}
           </main>

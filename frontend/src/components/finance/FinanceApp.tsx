@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, CalendarClock, LayoutDashboard, ReceiptText, Wallet2 } from 'lucide-react';
+import { CalendarClock, LayoutDashboard, ReceiptText, Wallet2 } from 'lucide-react';
 import { financeApi } from '../../financeApi';
 import { FinStats } from '../../financeTypes';
 import { OverviewView } from './OverviewView';
 import { BillsView } from './BillsView';
 import { LedgerView } from './LedgerView';
 import { ForecastView } from './ForecastView';
-import { AssistantDrawer } from '../AssistantDrawer';
 
 type Tab = 'overview' | 'bills' | 'ledger' | 'forecast';
 
@@ -20,7 +19,6 @@ const NAV: { id: Tab; label: string; icon: any }[] = [
 export function FinanceApp({ onExit, notify }: { onExit: () => void; notify: (m: string) => void }) {
   const [tab, setTab] = useState<Tab>('overview');
   const [stats, setStats] = useState<FinStats | null>(null);
-  const [showAssistant, setShowAssistant] = useState(false);
 
   useEffect(() => {
     financeApi.getStats().then(setStats);
@@ -37,14 +35,6 @@ export function FinanceApp({ onExit, notify }: { onExit: () => void; notify: (m:
             <span className={stats.current_balance < 0 ? 'text-[#d8706a] font-medium' : ''}>Баланс: {stats.current_balance.toLocaleString('ru-RU')} ₽</span>
           </div>
         )}
-        <button
-          onClick={() => setShowAssistant(true)}
-          title="Атлас — ИИ-агент раздела"
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#07080b] hover:brightness-110 transition ${stats ? '' : 'ml-auto'}`}
-          style={{ background: 'var(--brand-grad)' }}
-        >
-          <Bot className="w-3.5 h-3.5" /> Атлас
-        </button>
       </header>
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
@@ -82,7 +72,6 @@ export function FinanceApp({ onExit, notify }: { onExit: () => void; notify: (m:
           {tab === 'forecast' && <ForecastView notify={notify} />}
         </main>
       </div>
-      {showAssistant && <AssistantDrawer scope="finance" onClose={() => setShowAssistant(false)} />}
     </div>
   );
 }

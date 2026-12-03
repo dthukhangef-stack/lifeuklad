@@ -16,7 +16,6 @@ from pydantic import BaseModel
 
 from .auth import auth_middleware
 from .auth import router as auth_router
-from .assistant import router as assistant_router
 from .bio_vault_sync import sync_bio_vault
 from .biohacking import router as biohacking_router
 from .finance import router as finance_router
@@ -76,8 +75,6 @@ app.include_router(reflection_router)
 app.include_router(household_router)
 app.include_router(finance_router)
 
-# «Атлас» — общий ИИ-агент, видит сводку по всем разделам или по одному разделу
-app.include_router(assistant_router)
 
 
 # ---------- Pydantic Schemas ----------
@@ -1283,8 +1280,11 @@ def serve_spa(full_path: str):
         raise HTTPException(status_code=404, detail="Not found")
     target = WEB_DIR / full_path
     if full_path and target.exists() and target.is_file():
-        return FileResponse(str(target))
+        headers = {"Cache-Control": "no-store"} if target.suffix.lower() in {".html", ".htm"} else None
+        return FileResponse(str(target), headers=headers)
     index_file = WEB_DIR / "index.html"
     if index_file.exists():
-        return FileResponse(str(index_file))
+        # Local installations frequently replace the UI while keeping the same
+        # localhost URL. Do not let a browser reuse the previous SPA entry point.
+        return FileResponse(str(index_file), headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"})
     return PlainTextResponse("Frontend build not ready yet.", status_code=503)

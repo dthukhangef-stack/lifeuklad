@@ -70,8 +70,12 @@ export interface LearnAudioNote {
   entry_id: string | null;
   margin_note_id: string | null;
   audio_url: string;
+  /** Local-only Blob kept in IndexedDB when recorded while offline. */
+  audio_blob?: Blob;
   duration_sec: number;
+  title: string;
   transcript: string;
+  comment: string;
   created_at: string;
 }
 

@@ -149,17 +149,6 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
-            -- Общий ИИ-агент «Атлас» (не привязан к книге, см. backend/assistant.py).
-            -- scope = 'global' (экран «Уклад») либо 'reflection' / 'biohacking' /
-            -- 'learning' / 'household' / 'finance' — своя история на каждый раздел.
-            CREATE TABLE IF NOT EXISTS assistant_messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                scope TEXT NOT NULL,
-                role TEXT NOT NULL,
-                content TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-
             -- ================= Биохакинг . База знаний =================
 
             CREATE TABLE IF NOT EXISTS bio_entities (
@@ -326,7 +315,9 @@ def init_db() -> None:
                 margin_note_id TEXT REFERENCES learn_margin_notes(id) ON DELETE SET NULL,
                 audio_url TEXT NOT NULL DEFAULT '',
                 duration_sec REAL NOT NULL DEFAULT 0,
+                title TEXT NOT NULL DEFAULT '',
                 transcript TEXT NOT NULL DEFAULT '',
+                comment TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_learn_audio_topic ON learn_audio_notes(topic_id);
@@ -513,6 +504,11 @@ def init_db() -> None:
         learn_entry_cols = {r["name"] for r in conn.execute("PRAGMA table_info(learn_entries)").fetchall()}
         if "content_html" not in learn_entry_cols:
             conn.execute("ALTER TABLE learn_entries ADD COLUMN content_html TEXT NOT NULL DEFAULT ''")
+        learn_audio_cols = {r["name"] for r in conn.execute("PRAGMA table_info(learn_audio_notes)").fetchall()}
+        if "title" not in learn_audio_cols:
+            conn.execute("ALTER TABLE learn_audio_notes ADD COLUMN title TEXT NOT NULL DEFAULT ''")
+        if "comment" not in learn_audio_cols:
+            conn.execute("ALTER TABLE learn_audio_notes ADD COLUMN comment TEXT NOT NULL DEFAULT ''")
     conn.close()
 
 
