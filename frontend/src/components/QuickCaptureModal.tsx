@@ -4,8 +4,6 @@ import { bioApi } from '../bioApi';
 import { reflectionApi } from '../reflectionApi';
 import { addPlannerTask, localDayKey } from '../plannerStore';
 import { addWorkAction } from '../workStore';
-import { LifeOsSection } from './GlobalNav';
-
 type Destination = 'reflection' | 'knowledge' | 'work' | 'planner';
 
 const DESTINATIONS: { id: Destination; label: string; hint: string; icon: typeof Lightbulb; tint: string }[] = [
@@ -17,11 +15,9 @@ const DESTINATIONS: { id: Destination; label: string; hint: string; icon: typeof
 
 export function QuickCaptureModal({
   onClose,
-  onNavigate,
   notify,
 }: {
   onClose: () => void;
-  onNavigate: (section: LifeOsSection) => void;
   notify: (message: string) => void;
 }) {
   const [destination, setDestination] = useState<Destination>('reflection');
@@ -48,22 +44,18 @@ export function QuickCaptureModal({
         await reflectionApi.createEntry({ category: 'note', title: cleanTitle, content: content.trim() });
         notify('Мысль сохранена в рефлексии');
         onClose();
-        onNavigate('reflection');
       } else if (destination === 'knowledge') {
         await bioApi.createEntry({ type: 'note', title: cleanTitle, content: content.trim(), source_name: 'Быстрая запись', tags: [], entity_ids: [] });
-        notify('Знание добавлено в интересы');
+        notify('Знание добавлено в базу знаний');
         onClose();
-        onNavigate('bio');
       } else if (destination === 'work') {
         addWorkAction({ title: cleanTitle, notes: content.trim(), projectId: null });
         notify('Дело сохранено в разделе «Работа»');
         onClose();
-        onNavigate('work');
       } else {
         addPlannerTask({ title: cleanTitle, notes: content.trim(), dateKey: localDayKey(), time: '', area: 'focus', minutes: null });
         notify('Следующий шаг добавлен в план на сегодня');
         onClose();
-        onNavigate('planner');
       }
     } catch (error) {
       notify(error instanceof Error ? `Не удалось сохранить: ${error.message}` : 'Не удалось сохранить запись');

@@ -126,6 +126,7 @@ export function WorkApp({
     const project = work.projects.find((item) => item.id === requestedProject.projectId);
     if (project) {
       setSection('projects');
+      setProjectFilter(project.status);
       setSelectedProjectId(project.id);
     }
     onProjectRequestConsumed();
@@ -150,6 +151,12 @@ export function WorkApp({
     () => work.projects.filter((project) => project.status === projectFilter).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [work.projects, projectFilter]
   );
+  useEffect(() => {
+    if (section !== 'projects') return;
+    if (!projectsForFilter.some((project) => project.id === selectedProjectId)) {
+      setSelectedProjectId(projectsForFilter[0]?.id ?? null);
+    }
+  }, [section, projectsForFilter, selectedProjectId]);
   const visibleActions = useMemo(() => {
     if (actionFilter === 'done') return work.actions.filter((action) => action.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
     if (actionFilter === 'unassigned') return openActions.filter((action) => !action.projectId);
@@ -178,6 +185,7 @@ export function WorkApp({
         description: projectDescription,
         status: projectStatus,
       }));
+      setProjectFilter(projectStatus);
       const projectLabel = `Проект · ${projectTitle.trim()}`;
       work.actions.filter((action) => action.projectId === editingProject.id).forEach((action) => {
         planner.tasks.filter((task) => parseWorkActionRef(task.sourceRef)?.actionId === action.id).forEach((task) => {
@@ -304,6 +312,7 @@ export function WorkApp({
 
   const openProject = (project: WorkProject) => {
     setSection('projects');
+    setProjectFilter(project.status);
     setSelectedProjectId(project.id);
   };
 
@@ -319,7 +328,7 @@ export function WorkApp({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {section === 'projects' && !selectedProject && <button type="button" onClick={() => openProjectEditor()} className="lifeos-primary inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold sm:text-sm"><Plus className="h-4 w-4" /><span className="hidden sm:inline">Новый проект</span><span className="sm:hidden">Проект</span></button>}
+            {section === 'projects' && <button type="button" onClick={() => openProjectEditor()} className="lifeos-primary inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold sm:text-sm"><Plus className="h-4 w-4" /><span className="hidden sm:inline">Новый проект</span><span className="sm:hidden">Проект</span></button>}
             {(section === 'actions' || selectedProject) && <button type="button" onClick={() => openActionEditor(undefined, selectedProject?.id || null)} className="lifeos-primary inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold sm:text-sm"><Plus className="h-4 w-4" /><span className="hidden sm:inline">Новое дело</span><span className="sm:hidden">Дело</span></button>}
           </div>
         </div>
@@ -327,86 +336,104 @@ export function WorkApp({
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-7">
         <div className="mx-auto w-full max-w-6xl">
-          {selectedProject ? (
-            <ProjectDetail
-              project={selectedProject}
-              actions={work.actions.filter((action) => action.projectId === selectedProject.id)}
-              plannerTasks={planner.tasks}
-              onBack={() => setSelectedProjectId(null)}
-              onEdit={() => openProjectEditor(selectedProject)}
-              onDelete={() => deleteProject(selectedProject)}
-              onAddAction={() => openActionEditor(undefined, selectedProject.id)}
-              onToggleAction={toggleAction}
-              onPlanAction={addActionToPlan}
-              onOpenPlanner={onOpenPlanner}
-              onEditAction={(action) => openActionEditor(action)}
-              onDeleteAction={deleteAction}
-              onOpenProject={openProject}
-            />
-          ) : (
+          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="lifeos-eyebrow">ЦЕЛЬ → ДЕЙСТВИЕ → РЕЗУЛЬТАТ</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{section === 'projects' ? 'Двигай важное по одному шагу' : 'Дела и следующие шаги'}</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed lifeos-muted">
+                {section === 'projects'
+                  ? 'У каждого проекта есть ясный результат и следующий шаг. Подробности остаются рядом, а не в голове.'
+                  : 'Собери сюда конкретные действия. Дату и время назначай только тем, что действительно должно попасть в календарный план.'}
+              </p>
+            </div>
+            <div className="lifeos-work-summary flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3 text-xs">
+              <span><strong>{activeProjects.length}</strong> активных проектов</span>
+              <span><strong>{readyToDo}</strong> дел вне плана</span>
+            </div>
+          </div>
+
+          <div className="lifeos-work-tabs mb-5 flex w-fit items-center gap-1 rounded-2xl p-1" role="tablist" aria-label="Рабочее пространство">
+            <button type="button" role="tab" aria-selected={section === 'projects'} onClick={() => { setSection('projects'); setActionFilter('open'); }} className={`lifeos-work-tab ${section === 'projects' ? 'is-active' : ''}`}><FolderKanban className="h-4 w-4" /> Проекты</button>
+            <button type="button" role="tab" aria-selected={section === 'actions'} onClick={() => { setSection('actions'); setSelectedProjectId(null); }} className={`lifeos-work-tab ${section === 'actions' ? 'is-active' : ''}`}><ListTodo className="h-4 w-4" /> Дела <span className="lifeos-count-pill">{openActions.length}</span></button>
+          </div>
+
+          {section === 'projects' ? (
             <>
-              <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <p className="lifeos-eyebrow">ЦЕЛЬ → ДЕЙСТВИЕ → РЕЗУЛЬТАТ</p>
-                  <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{section === 'projects' ? 'Двигай важное по одному шагу' : 'Дела и следующие шаги'}</h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed lifeos-muted">
-                    {section === 'projects'
-                      ? 'Опиши, какой результат нужен. Затем запиши только следующий шаг — остальное можно не держать в голове.'
-                      : 'Собери сюда конкретные действия. Дату и время назначай только тем, что действительно должно попасть в календарный план.'}
-                  </p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Статус проекта">
+                  {(['active', 'paused', 'done'] as ProjectStatus[]).map((status) => {
+                    const count = work.projects.filter((project) => project.status === status).length;
+                    return <button key={status} type="button" role="tab" aria-selected={projectFilter === status} onClick={() => setProjectFilter(status)} className={`lifeos-filter-chip ${projectFilter === status ? 'is-active' : ''}`}>{STATUS_LABEL[status]} <span>{count}</span></button>;
+                  })}
                 </div>
-                <div className="lifeos-work-summary flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3 text-xs">
-                  <span><strong>{activeProjects.length}</strong> активных проектов</span>
-                  <span><strong>{readyToDo}</strong> дел вне плана</span>
-                </div>
+                <span className="lifeos-small-count">{projectsForFilter.length} {projectsForFilter.length === 1 ? 'проект' : 'проекта'}</span>
               </div>
 
-              <div className="lifeos-work-tabs mb-5 flex w-fit items-center gap-1 rounded-2xl p-1" role="tablist" aria-label="Рабочее пространство">
-                <button type="button" role="tab" aria-selected={section === 'projects'} onClick={() => { setSection('projects'); setActionFilter('open'); }} className={`lifeos-work-tab ${section === 'projects' ? 'is-active' : ''}`}><FolderKanban className="h-4 w-4" /> Проекты</button>
-                <button type="button" role="tab" aria-selected={section === 'actions'} onClick={() => { setSection('actions'); setSelectedProjectId(null); }} className={`lifeos-work-tab ${section === 'actions' ? 'is-active' : ''}`}><ListTodo className="h-4 w-4" /> Дела <span className="lifeos-count-pill">{openActions.length}</span></button>
-              </div>
-
-              {section === 'projects' ? (
-                <>
-                  <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Статус проекта">
-                    {(['active', 'paused', 'done'] as ProjectStatus[]).map((status) => {
-                      const count = work.projects.filter((project) => project.status === status).length;
-                      return <button key={status} type="button" role="tab" aria-selected={projectFilter === status} onClick={() => setProjectFilter(status)} className={`lifeos-filter-chip ${projectFilter === status ? 'is-active' : ''}`}>{STATUS_LABEL[status]} <span>{count}</span></button>;
-                    })}
-                  </div>
-                  {projectsForFilter.length ? (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      {projectsForFilter.map((project) => <ProjectCard key={project.id} project={project} actions={work.actions.filter((action) => action.projectId === project.id)} onOpen={() => openProject(project)} />)}
-                    </div>
-                  ) : (
-                    <div className="lifeos-empty-panel">
+              <div className="lifeos-work-master-detail">
+                <aside className="lifeos-work-project-list" aria-label="Список проектов">
+                  {projectsForFilter.map((project) => (
+                    <ProjectCard
+                      key={project.id}
+                      project={project}
+                      actions={work.actions.filter((action) => action.projectId === project.id)}
+                      selected={selectedProject?.id === project.id}
+                      onOpen={() => openProject(project)}
+                    />
+                  ))}
+                  {!projectsForFilter.length && (
+                    <div className="lifeos-empty-panel lifeos-empty-panel--compact">
                       <span className="lifeos-empty-icon"><Target className="h-5 w-5" /></span>
                       <h3>{projectFilter === 'active' ? 'Пока нет активных проектов' : projectFilter === 'paused' ? 'Проектов на паузе нет' : 'Завершённых проектов пока нет'}</h3>
-                      <p>{projectFilter === 'active' ? 'Начни с результата, который хочешь получить. Большой план не нужен — достаточно назвать проект и записать первый следующий шаг.' : 'Здесь появятся проекты с таким статусом.'}</p>
-                      {projectFilter === 'active' && <button type="button" onClick={() => openProjectEditor()} className="lifeos-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus className="h-4 w-4" /> Создать первый проект</button>}
+                      <p>{projectFilter === 'active' ? 'Создай проект с понятным результатом. Большой план не нужен.' : 'Здесь появятся проекты с таким статусом.'}</p>
+                      {projectFilter === 'active' && <button type="button" onClick={() => openProjectEditor()} className="lifeos-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus className="h-4 w-4" /> Создать проект</button>}
                     </div>
                   )}
-                </>
-              ) : (
-                <>
-                  <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Фильтр дел">
-                    <button type="button" role="tab" aria-selected={actionFilter === 'open'} onClick={() => setActionFilter('open')} className={`lifeos-filter-chip ${actionFilter === 'open' ? 'is-active' : ''}`}>Все открытые <span>{openActions.length}</span></button>
-                    <button type="button" role="tab" aria-selected={actionFilter === 'unassigned'} onClick={() => setActionFilter('unassigned')} className={`lifeos-filter-chip ${actionFilter === 'unassigned' ? 'is-active' : ''}`}>Без проекта <span>{openActions.filter((action) => !action.projectId).length}</span></button>
-                    <button type="button" role="tab" aria-selected={actionFilter === 'done'} onClick={() => setActionFilter('done')} className={`lifeos-filter-chip ${actionFilter === 'done' ? 'is-active' : ''}`}>Готово <span>{work.actions.filter((action) => action.done).length}</span></button>
-                  </div>
-                  {visibleActions.length ? (
-                    <div className="space-y-3">
-                      {visibleActions.map((action) => <WorkActionRow key={action.id} action={action} project={projectForAction(action)} linkedTask={getLinkedPlannerTask(action.id, planner.tasks)} onToggle={toggleAction} onPlan={addActionToPlan} onOpenPlanner={onOpenPlanner} onEdit={(item) => openActionEditor(item)} onDelete={deleteAction} onOpenProject={openProject} />)}
-                    </div>
+                </aside>
+
+                <section className="lifeos-work-project-workspace" aria-label="Детали выбранного проекта">
+                  {selectedProject ? (
+                    <ProjectDetail
+                      project={selectedProject}
+                      actions={work.actions.filter((action) => action.projectId === selectedProject.id)}
+                      plannerTasks={planner.tasks}
+                      onEdit={() => openProjectEditor(selectedProject)}
+                      onDelete={() => deleteProject(selectedProject)}
+                      onAddAction={() => openActionEditor(undefined, selectedProject.id)}
+                      onToggleAction={toggleAction}
+                      onPlanAction={addActionToPlan}
+                      onOpenPlanner={onOpenPlanner}
+                      onEditAction={(action) => openActionEditor(action)}
+                      onDeleteAction={deleteAction}
+                      onOpenProject={openProject}
+                    />
                   ) : (
-                    <div className="lifeos-empty-panel">
-                      <span className="lifeos-empty-icon"><ListTodo className="h-5 w-5" /></span>
-                      <h3>{actionFilter === 'done' ? 'Завершённых дел пока нет' : actionFilter === 'unassigned' ? 'Все открытые дела привязаны к проектам' : 'Список свободен'}</h3>
-                      <p>{actionFilter === 'done' ? 'Завершённые дела останутся здесь, чтобы к ним можно было вернуться.' : 'Запиши конкретное действие, не назначая ему срок. Когда понадобится, отправь его в Планер.'}</p>
-                      {actionFilter !== 'done' && <button type="button" onClick={() => openActionEditor(undefined, null)} className="lifeos-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus className="h-4 w-4" /> Добавить дело</button>}
+                    <div className="lifeos-empty-panel lifeos-work-select-empty">
+                      <span className="lifeos-empty-icon"><FolderKanban className="h-5 w-5" /></span>
+                      <h3>Выбери проект</h3>
+                      <p>Описание, результат и связанные дела будут собраны здесь.</p>
                     </div>
                   )}
-                </>
+                </section>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Фильтр дел">
+                <button type="button" role="tab" aria-selected={actionFilter === 'open'} onClick={() => setActionFilter('open')} className={`lifeos-filter-chip ${actionFilter === 'open' ? 'is-active' : ''}`}>Все открытые <span>{openActions.length}</span></button>
+                <button type="button" role="tab" aria-selected={actionFilter === 'unassigned'} onClick={() => setActionFilter('unassigned')} className={`lifeos-filter-chip ${actionFilter === 'unassigned' ? 'is-active' : ''}`}>Без проекта <span>{openActions.filter((action) => !action.projectId).length}</span></button>
+                <button type="button" role="tab" aria-selected={actionFilter === 'done'} onClick={() => setActionFilter('done')} className={`lifeos-filter-chip ${actionFilter === 'done' ? 'is-active' : ''}`}>Готово <span>{work.actions.filter((action) => action.done).length}</span></button>
+              </div>
+              {visibleActions.length ? (
+                <div className="space-y-3">
+                  {visibleActions.map((action) => <WorkActionRow key={action.id} action={action} project={projectForAction(action)} linkedTask={getLinkedPlannerTask(action.id, planner.tasks)} onToggle={toggleAction} onPlan={addActionToPlan} onOpenPlanner={onOpenPlanner} onEdit={(item) => openActionEditor(item)} onDelete={deleteAction} onOpenProject={openProject} />)}
+                </div>
+              ) : (
+                <div className="lifeos-empty-panel">
+                  <span className="lifeos-empty-icon"><ListTodo className="h-5 w-5" /></span>
+                  <h3>{actionFilter === 'done' ? 'Завершённых дел пока нет' : actionFilter === 'unassigned' ? 'Все открытые дела привязаны к проектам' : 'Список свободен'}</h3>
+                  <p>{actionFilter === 'done' ? 'Завершённые дела останутся здесь, чтобы к ним можно было вернуться.' : 'Запиши конкретное действие, не назначая ему срок. Когда понадобится, отправь его в Планер.'}</p>
+                  {actionFilter !== 'done' && <button type="button" onClick={() => openActionEditor(undefined, null)} className="lifeos-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus className="h-4 w-4" /> Добавить дело</button>}
+                </div>
               )}
             </>
           )}
@@ -442,28 +469,32 @@ export function WorkApp({
   );
 }
 
-function ProjectCard({ project, actions, onOpen }: { project: WorkProject; actions: WorkAction[]; onOpen: () => void }) {
+function ProjectCard({ project, actions, selected, onOpen }: { project: WorkProject; actions: WorkAction[]; selected: boolean; onOpen: () => void }) {
   const open = actions.filter((action) => !action.done);
   const done = actions.length - open.length;
   const next = open[0];
+  const progress = actions.length ? Math.round((done / actions.length) * 100) : 0;
   return (
-    <button type="button" onClick={onOpen} className="lifeos-project-card group w-full rounded-3xl border p-5 text-left transition hover:-translate-y-0.5 sm:p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="lifeos-project-status"><span className={`lifeos-status-dot ${project.status}`} />{STATUS_LABEL[project.status]}</div>
-          <h3 className="mt-2 text-lg font-bold leading-snug">{project.title}</h3>
-        </div>
-        <span className="lifeos-round-action"><ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-current={selected ? 'true' : undefined}
+      className={`lifeos-project-card lifeos-project-list-card group w-full rounded-2xl border p-4 text-left transition ${selected ? 'is-selected' : ''}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="lifeos-project-status"><span className={`lifeos-status-dot ${project.status}`} />{STATUS_LABEL[project.status]}</div>
+        <ArrowRight className="h-4 w-4 shrink-0 lifeos-muted transition group-hover:translate-x-0.5" />
       </div>
-      {project.outcome && <p className="mt-3 line-clamp-2 text-sm leading-relaxed lifeos-muted"><span className="font-semibold">Результат: </span>{project.outcome}</p>}
-      <div className="mt-5 rounded-2xl px-3.5 py-3 lifeos-project-next">
-        <div className="lifeos-eyebrow">СЛЕДУЮЩЕЕ ДЕЛО</div>
-        <p className="mt-1.5 line-clamp-2 text-sm font-semibold">{next?.title || (actions.length ? 'Все текущие дела завершены' : 'Добавь первый конкретный шаг')}</p>
+      <h3 className="mt-2 text-[15px] font-bold leading-snug">{project.title}</h3>
+      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed lifeos-muted">
+        {project.description || project.outcome || 'Добавь описание или желаемый результат.'}
+      </p>
+      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] lifeos-muted">
+        <span>{done}/{actions.length} дел готово</span>
+        <strong className="lifeos-project-progress-label">{progress}%</strong>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3 text-xs lifeos-muted">
-        <span>{done} из {actions.length} дел завершено</span>
-        <span className="lifeos-progress-track"><span style={{ width: `${actions.length ? Math.round((done / actions.length) * 100) : 0}%` }} /></span>
-      </div>
+      <div className="lifeos-progress-track mt-1.5"><span style={{ width: `${progress}%` }} /></div>
+      <p className="mt-2 line-clamp-1 text-xs font-semibold">{next ? `Дальше: ${next.title}` : actions.length ? 'Все текущие дела завершены' : 'Добавь первый конкретный шаг'}</p>
     </button>
   );
 }
@@ -486,7 +517,7 @@ function ProjectDetail({
   project: WorkProject;
   actions: WorkAction[];
   plannerTasks: PlannerTask[];
-  onBack: () => void;
+  onBack?: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onAddAction: () => void;
@@ -502,7 +533,7 @@ function ProjectDetail({
   const [showCompleted, setShowCompleted] = useState(false);
   return (
     <>
-      <button type="button" onClick={onBack} className="lifeos-back-link mb-5 inline-flex items-center gap-2 text-sm font-semibold"><ArrowLeft className="h-4 w-4" /> Все проекты</button>
+      {onBack && <button type="button" onClick={onBack} className="lifeos-back-link mb-5 inline-flex items-center gap-2 text-sm font-semibold"><ArrowLeft className="h-4 w-4" /> Все проекты</button>}
       <section className="lifeos-project-hero rounded-3xl border p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">

@@ -49,6 +49,17 @@ export const App: React.FC = () => {
   const toastTimerRef = useRef<number | null>(null);
   useEffect(() => { saveLifeOsTheme(theme); }, [theme]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShowQuickCapture((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const notify = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -100,10 +111,10 @@ export const App: React.FC = () => {
   const isLegacySection = !['hub', 'planner', 'work'].includes(activeApp);
 
   return (
-    <div className="lifeos-app-shell h-screen w-screen flex flex-col overflow-hidden bg-white text-slate-900" data-lifeos-theme={theme}>
+    <div className="lifeos-app-shell h-screen w-screen flex overflow-hidden bg-white text-slate-900" data-lifeos-theme={theme}>
       <GlobalNav active={activeApp} theme={theme} onThemeChange={setTheme} onNavigate={navigate} onQuickCapture={() => setShowQuickCapture(true)} />
-      <main className={`lifeos-content flex-1 min-h-0 w-full overflow-hidden ${isLegacySection ? 'legacy-light-skin' : ''}`}>
-        {activeApp === 'hub' && <HubView onOpenApp={navigate} onOpenBook={openReader} onOpenProject={openWorkProject} />}
+      <main className={`lifeos-content min-w-0 flex-1 min-h-0 overflow-hidden ${isLegacySection ? 'legacy-light-skin' : ''}`}>
+        {activeApp === 'hub' && <HubView onOpenApp={navigate} onOpenBook={openReader} onOpenProject={openWorkProject} onQuickCapture={() => setShowQuickCapture(true)} notify={notify} />}
         {activeApp === 'work' && <WorkApp notify={notify} onOpenPlanner={() => navigate('planner')} requestedAction={workActionJump} onRequestConsumed={() => setWorkActionJump(null)} requestedProject={workProjectJump} onProjectRequestConsumed={() => setWorkProjectJump(null)} />}
         {activeApp === 'planner' && <PlannerApp notify={notify} onOpenReader={openReader} onOpenBioEntry={openBioEntry} onOpenReflectionEntry={openReflectionEntry} onOpenHouseholdNote={openHouseholdNote} onOpenHouseholdChore={openHouseholdChore} onOpenLearningEntry={openLearningEntry} onOpenWorkAction={openWorkAction} />}
         {activeApp === 'chitalka' && (
@@ -135,7 +146,6 @@ export const App: React.FC = () => {
       {showQuickCapture && (
         <QuickCaptureModal
           onClose={() => setShowQuickCapture(false)}
-          onNavigate={navigate}
           notify={notify}
         />
       )}

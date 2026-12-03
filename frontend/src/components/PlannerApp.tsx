@@ -70,7 +70,7 @@ const REMINDER_CHOICES = [
   { value: 60, label: 'За 1 час' },
 ];
 
-type PlannerView = 'today' | 'upcoming' | 'done';
+type PlannerView = 'today' | 'upcoming' | 'overdue' | 'done';
 
 type PlannerForm = {
   title: string;
@@ -150,7 +150,7 @@ export function PlannerApp({
 }) {
   const [state, setState] = useState<PlannerState>(() => loadPlannerState());
   const [view, setView] = useState<PlannerView>('today');
-  const [showComposer, setShowComposer] = useState(false);
+  const [showComposer, setShowComposer] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
   const [form, setForm] = useState<PlannerForm>(() => freshForm());
@@ -233,7 +233,7 @@ export function PlannerApp({
       reminderChannel: task.reminderChannel,
     });
     setEditingTask(task);
-    setShowAdvanced(false);
+    setShowAdvanced(true);
     setShowComposer(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -277,13 +277,16 @@ export function PlannerApp({
     if (editingTask) {
       setState(updatePlannerTask(editingTask.id, patch));
       notify('Изменения сохранены');
+      closeComposer();
     } else {
       addPlannerTask(patch);
       setState(loadPlannerState());
+      setForm(freshForm());
+      setShowAdvanced(false);
+      setShowComposer(true);
       notify('Шаг добавлен в план');
     }
-    setView(form.dateKey <= today ? 'today' : 'upcoming');
-    closeComposer();
+    setView(form.dateKey < today ? 'overdue' : form.dateKey === today ? 'today' : 'upcoming');
   };
 
   const syncWorkAction = (task: PlannerTask, done: boolean) => {
@@ -352,7 +355,7 @@ export function PlannerApp({
     parseHouseholdNoteRef(task.sourceRef) || parseHouseholdChoreRef(task.sourceRef) || parseLearningEntryRef(task.sourceRef) || parseWorkActionRef(task.sourceRef)
   );
 
-  const viewCounts: Record<PlannerView, number> = { today: overdueTasks.length + todayTasks.length, upcoming: upcomingTasks.length, done: doneTasks.length };
+  const viewCounts: Record<PlannerView, number> = { today: todayTasks.length, upcoming: upcomingTasks.length, overdue: overdueTasks.length, done: doneTasks.length };
   const dateDisplay = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
   return (
@@ -367,34 +370,35 @@ export function PlannerApp({
             </div>
           </div>
           <button type="button" onClick={() => showComposer ? closeComposer() : openNewComposer()} className="lifeos-primary inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold sm:text-sm">
-            {showComposer ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{showComposer ? 'Закрыть' : 'Добавить шаг'}
+            {showComposer ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{showComposer ? 'Скрыть ввод' : 'Добавить шаг'}
           </button>
         </div>
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-7">
         <div className="mx-auto w-full max-w-6xl">
-          <div className="lifeos-planner-intro mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-4 py-3 sm:px-5">
-            <span className="lifeos-planner-step"><span>1</span> Запиши</span><ArrowRight className="h-3.5 w-3.5" />
-            <span className="lifeos-planner-step"><span>2</span> Выбери день</span><ArrowRight className="h-3.5 w-3.5" />
-            <span className="lifeos-planner-step"><span>3</span> Сделай и отметь</span>
-            <span className="ml-auto hidden text-xs lifeos-muted md:inline">Не нужно заполнять весь день</span>
+          <div className="lifeos-planner-intro mb-4 flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-3 sm:px-5">
+            <Sparkles className="h-4 w-4 shrink-0 lifeos-accent-text" />
+            <p className="text-sm lifeos-muted">План — подсказка, не обязательство. Начни с одного следующего шага.</p>
           </div>
 
-          {showComposer && <form onSubmit={submitTask} className="lifeos-planner-form mb-5 rounded-3xl border p-4 sm:p-5">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div><p className="lifeos-eyebrow">{editingTask ? 'ИЗМЕНИТЬ' : 'БЫСТРО ДОБАВИТЬ'}</p><h2 className="mt-1 text-lg font-bold">{editingTask ? 'Обновить шаг' : 'Что нужно сделать?'}</h2><p className="mt-1 text-sm lifeos-muted">Сначала название. Остальное можно заполнить позже.</p></div>
+          {showComposer && <form onSubmit={submitTask} className="lifeos-planner-form mb-5 rounded-3xl border p-3.5 sm:p-4">
+            {editingTask && <div className="mb-3 flex items-center justify-between gap-3">
+              <div><p className="lifeos-eyebrow">ИЗМЕНИТЬ ШАГ</p><p className="mt-1 text-sm lifeos-muted">Обнови только те детали, которые важны.</p></div>
               <button type="button" onClick={closeComposer} aria-label="Закрыть форму" className="lifeos-icon-button rounded-lg p-2"><X className="h-4 w-4" /></button>
+            </div>}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <label className="lifeos-planner-input-wrap block min-w-0 flex-1"><span className="lifeos-sr-only">Название шага</span><input required maxLength={160} value={form.title} onChange={(event) => updateForm({ title: event.target.value })} placeholder="Какой конкретный шаг нужно сделать?" className="lifeos-planner-title-input" /></label>
+              <div className="flex items-center justify-end gap-2">
+                <button type="button" onClick={() => setShowAdvanced((open) => !open)} aria-expanded={showAdvanced} className="lifeos-quiet-button inline-flex min-h-[46px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold"><Sparkles className="h-4 w-4" /><span>{showAdvanced ? 'Скрыть детали' : 'Уточнить'}</span></button>
+                <button type="submit" disabled={!form.title.trim()} className="lifeos-primary inline-flex min-h-[46px] items-center gap-2 rounded-xl px-4 text-sm font-bold">{editingTask ? 'Сохранить' : 'Добавить'}<ArrowRight className="h-4 w-4" /></button>
+              </div>
             </div>
-            <label className="lifeos-planner-input-wrap block"><span className="lifeos-sr-only">Название шага</span><input autoFocus required maxLength={160} value={form.title} onChange={(event) => updateForm({ title: event.target.value })} placeholder="Начни с глагола: позвонить, отправить, проверить…" className="lifeos-planner-title-input" /></label>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(160px,220px)_minmax(180px,220px)_1fr]">
-              <label className="lifeos-form-field"><span>День</span><input required type="date" value={form.dateKey} onChange={(event) => updateForm({ dateKey: event.target.value })} /></label>
-              <label className="lifeos-form-field"><span>Время <em>необязательно</em></span><input type="time" value={form.time} onChange={(event) => updateForm({ time: event.target.value })} /></label>
-              <label className="lifeos-form-field"><span>Контекст <em>необязательно</em></span><input maxLength={800} value={form.notes} onChange={(event) => updateForm({ notes: event.target.value })} placeholder="Что важно помнить?" /></label>
-            </div>
-            <details className="lifeos-advanced-settings mt-3" open={showAdvanced} onToggle={(event) => setShowAdvanced(event.currentTarget.open)}>
-              <summary><span>Дополнительные настройки</span><ChevronDown className="h-4 w-4 transition group-open:rotate-180" /></summary>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {showAdvanced && <div className="lifeos-advanced-settings mt-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <label className="lifeos-form-field"><span>День</span><input required type="date" value={form.dateKey} onChange={(event) => updateForm({ dateKey: event.target.value })} /></label>
+                <label className="lifeos-form-field"><span>Время <em>необязательно</em></span><input type="time" value={form.time} onChange={(event) => updateForm({ time: event.target.value })} /></label>
+                <label className="lifeos-form-field sm:col-span-2"><span>Контекст <em>необязательно</em></span><input maxLength={800} value={form.notes} onChange={(event) => updateForm({ notes: event.target.value })} placeholder="Что важно помнить?" /></label>
                 <label className="lifeos-form-field"><span>Оценка времени</span><select value={form.durationChoice} onChange={(event) => updateForm({ durationChoice: event.target.value })}><option value="unset">Не указывать</option><option value="unknown">Неизвестно</option>{[5, 10, 15, 20, 25, 30, 45, 60, 90, 120].map((duration) => <option key={duration} value={String(duration)}>{duration} минут</option>)}<option value="custom">Свой вариант…</option></select></label>
                 {form.durationChoice === 'custom' && <label className="lifeos-form-field"><span>Минут</span><input type="number" min={1} max={1440} value={form.customMinutes} onChange={(event) => updateForm({ customMinutes: event.target.value })} /></label>}
                 <label className="lifeos-form-field"><span>Область</span><select value={form.area} onChange={(event) => updateForm({ area: event.target.value as TaskArea })}>{Object.entries(AREA_META).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}</select></label>
@@ -404,11 +408,7 @@ export function PlannerApp({
                 <label className="lifeos-planner-check"><input type="checkbox" checked={form.important} onChange={(event) => updateForm({ important: event.target.checked })} />Пометить важным</label>
                 <p className="lifeos-reminder-hint sm:col-span-2 xl:col-span-4"><Smartphone className="h-4 w-4 shrink-0" />Уведомления устройства работают, пока приложение открыто. Telegram пока не подключён.</p>
               </div>
-            </details>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 lifeos-form-divider">
-              <span className="text-xs lifeos-muted">Напоминания и оценка времени — по желанию</span>
-              <button type="submit" disabled={!form.title.trim()} className="lifeos-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold">{editingTask ? 'Сохранить' : 'Добавить шаг'}<ArrowRight className="h-4 w-4" /></button>
-            </div>
+            </div>}
           </form>}
 
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(260px,.7fr)]">
@@ -417,18 +417,24 @@ export function PlannerApp({
                 {([
                   { id: 'today' as const, label: 'Сегодня' },
                   { id: 'upcoming' as const, label: 'Впереди' },
+                  { id: 'overdue' as const, label: 'Просрочено' },
                   { id: 'done' as const, label: 'Готово' },
                 ]).map((item) => <button key={item.id} type="button" role="tab" aria-selected={view === item.id} onClick={() => setView(item.id)} className={`lifeos-planner-tab ${view === item.id ? 'is-active' : ''}`}>{item.label}<span>{viewCounts[item.id]}</span></button>)}
               </div>
 
               {view === 'today' && <>
                 <div className="mb-4 flex items-end justify-between gap-3">
-                  <div><h2 className="text-lg font-bold">Сегодня</h2><p className="mt-1 text-sm lifeos-muted">{overdueTasks.length + todayTasks.length ? 'Делай по одному — можно перенести без чувства вины.' : 'В плане нет открытых шагов на сегодня.'}</p></div>
+                  <div><h2 className="text-lg font-bold">Сегодня</h2><p className="mt-1 text-sm lifeos-muted">{todayTasks.length ? 'Делай по одному — план можно менять по ходу дня.' : 'В плане нет открытых шагов на сегодня.'}</p></div>
                   <span className="lifeos-small-count">{doneToday.length} готово сегодня</span>
                 </div>
-                {overdueTasks.length > 0 && <TaskGroup title="Просрочено" hint="Это напоминание, не оценка тебя." tasks={overdueTasks} today={today} onToggle={toggleTask} onEdit={beginEditTask} onStart={startFocus} onDelete={deleteTask} onMoveToToday={moveToToday} onOpenSource={openTaskSource} onToggleImportant={toggleImportant} hasSource={hasSource} />}
-                {todayTasks.length > 0 && <TaskGroup title={overdueTasks.length ? 'На сегодня' : 'Твои шаги'} hint={formatDate(today)} tasks={todayTasks} today={today} onToggle={toggleTask} onEdit={beginEditTask} onStart={startFocus} onDelete={deleteTask} onMoveToToday={moveToToday} onOpenSource={openTaskSource} onToggleImportant={toggleImportant} hasSource={hasSource} />}
-                {overdueTasks.length + todayTasks.length === 0 && <EmptyState title="Сегодня можно не спешить" description="Добавь один шаг только если он действительно нужен. Остальные дела остаются во вкладке «Впереди» или в разделе «Работа»." actionLabel="Добавить шаг" onAction={openNewComposer} />}
+                {overdueTasks.length > 0 && <div className="lifeos-form-hint mb-4 flex-wrap justify-between"><span><strong>{overdueTasks.length} просроченных {overdueTasks.length === 1 ? 'шага' : 'шагов'}</strong> — это напоминание, не оценка тебя.</span><button type="button" onClick={() => setView('overdue')} className="lifeos-inline-link">Посмотреть <ArrowRight className="h-3.5 w-3.5" /></button></div>}
+                {todayTasks.length > 0 && <TaskGroup title="Твои шаги" hint={formatDate(today)} tasks={todayTasks} today={today} onToggle={toggleTask} onEdit={beginEditTask} onStart={startFocus} onDelete={deleteTask} onMoveToToday={moveToToday} onOpenSource={openTaskSource} onToggleImportant={toggleImportant} hasSource={hasSource} />}
+                {todayTasks.length === 0 && <EmptyState title="Сегодня можно не спешить" description="Добавь один шаг только если он действительно нужен. Будущие дела и рабочие задачи остаются отдельно." actionLabel="Добавить шаг" onAction={openNewComposer} />}
+              </>}
+
+              {view === 'overdue' && <>
+                <div className="mb-4"><h2 className="text-lg font-bold">Просроченные шаги</h2><p className="mt-1 text-sm lifeos-muted">Это напоминания, не оценка тебя. Перенеси только то, что всё ещё важно.</p></div>
+                {overdueTasks.length ? <TaskGroup title="Можно спокойно пересмотреть" hint="Перенести на сегодня · изменить дату · убрать из плана" tasks={overdueTasks} today={today} onToggle={toggleTask} onEdit={beginEditTask} onStart={startFocus} onDelete={deleteTask} onMoveToToday={moveToToday} onOpenSource={openTaskSource} onToggleImportant={toggleImportant} hasSource={hasSource} /> : <EmptyState title="Просроченных шагов нет" description="Отлично. Сегодняшний план — только про то, что актуально сейчас." />}
               </>}
 
               {view === 'upcoming' && <>
